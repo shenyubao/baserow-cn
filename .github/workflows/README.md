@@ -1,5 +1,31 @@
 # GitHub Workflows
 
+## Docker Hub release images
+
+**File:** `publish-release-images.yml`
+
+The workflow builds the backend, web frontend, and all-in-one images on native
+AMD64 and ARM64 GitHub-hosted runners. It stores temporary architecture-specific
+images in GHCR, then publishes multi-platform manifests to Docker Hub.
+
+It runs when a Git tag is pushed and can also be started manually from the Actions
+tab with an explicit image tag. Tag-triggered runs publish the Git tag and update
+`latest`.
+
+Configure these repository settings under **Settings → Secrets and variables →
+Actions**:
+
+| Type | Name | Value |
+|------|------|-------|
+| Variable | `DOCKERHUB_USERNAME` | Docker Hub account used for publishing |
+| Secret | `DOCKERHUB_TOKEN` | Docker Hub token with Read & Write permission |
+| Variable | `DOCKERHUB_IMAGE` | Optional; defaults to `ssybb1988/baserow-cn` |
+| Variable | `DOCKERHUB_BACKEND_IMAGE` | Optional; defaults to `ssybb1988/baserow-cn-backend` |
+| Variable | `DOCKERHUB_FRONTEND_IMAGE` | Optional; defaults to `ssybb1988/baserow-cn-web-frontend` |
+
+The Docker Hub password must not be stored in the repository. Use the generated
+access token for `DOCKERHUB_TOKEN`.
+
 ## Database Team PR Automation
 
 **File:** `database-projects-pr-workflow.yml`
