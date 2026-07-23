@@ -1,0 +1,47 @@
+{
+  "dashboard": {
+    "descriptionPlaceholder": "描述"
+  },
+  "dashboardHeader": {
+    "doneEditing": "完成编辑"
+  },
+  "emptyDashboard": {
+    "title": "此仪表盘还没有组件",
+    "subtitle": "添加一个组件以开始使用。",
+    "addWidget": "添加组件"
+  },
+  "dashboardHeaderMenuItems": {
+    "editMode": "编辑模式"
+  },
+  "createWidgetModal": {
+    "title": "添加新组件"
+  },
+  "widget": {
+    "fixConfiguration": "修复配置"
+  },
+  "summaryWidget": {
+    "name": "汇总"
+  },
+  "emptyDashboardSidebar": {
+    "title": "未选择组件",
+    "message": "点击一个组件以查看详情。"
+  },
+  "widgetSettings": {
+    "title": "标题",
+    "description": "描述"
+  },
+  "aggregateRowsDataSourceForm": {
+    "data": "数据",
+    "sourceFieldLabel": "来源",
+    "viewFieldLabel": "视图",
+    "notSelected": "未选择",
+    "aggregationFieldLabel": "字段",
+    "aggregationTypeLabel": "汇总"
+  },
+  "widgetContext": {
+    "delete": "删除"
+  },
+  "trashType": {
+    "widget": "组件"
+  }
+}

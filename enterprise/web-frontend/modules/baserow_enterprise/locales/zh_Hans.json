@@ -1,5 +1,47 @@
 {
     "enterprise": {
         "license": ""
+    },
+    "teamsSettings": {
+        "teamsTabTitle": "团队"
+    },
+    "roles": {
+        "admin": {
+            "name": "管理员",
+            "description": "可以完整配置和编辑工作区及应用。"
+        },
+        "builder": {
+            "name": "构建者",
+            "description": "可以完整配置和编辑应用。"
+        },
+        "editor": {
+            "name": "编辑者",
+            "description": "可以完整编辑数据，但不能配置应用或工作区。"
+        },
+        "commenter": {
+            "name": "评论者",
+            "description": "只能读取数据并发表评论。"
+        },
+        "viewer": {
+            "name": "查看者",
+            "description": "只能读取数据。"
+        },
+        "noAccess": {
+            "name": "无权访问",
+            "description": "无法访问任何内容。"
+        },
+        "noRoleLowPriority": {
+            "name": "无角色",
+            "description": "从所属团队继承工作区默认角色。"
+        }
+    },
+    "chatwootSupportSidebarWorkspace": {
+        "directSupport": "直接支持"
+    },
+    "userTeamsField": {
+        "no_records": "暂无团队"
+    },
+    "auditLogSidebarWorkspace": {
+        "title": "审计日志"
     }
 }

@@ -4,7 +4,10 @@
         "no": "否",
         "wrong": "出了点差错",
         "none": "无",
-        "free": "免费的"
+        "free": "免费",
+        "billable": "计费",
+        "enabled": "已启用",
+        "disabled": "已禁用"
     },
     "action": {
         "upload": "上传",
@@ -38,6 +41,13 @@
     },
     "applicationType": {
         "database": "数据库",
+        "databases": "数据库",
+        "builder": "应用",
+        "builders": "应用",
+        "dashboard": "仪表板",
+        "dashboards": "仪表板",
+        "automation": "自动化",
+        "automations": "自动化",
         "cantSelectTableTitle": "无法选择数据库。",
         "cantSelectTableDescription": "无法选择该数据库，因为它没有任何表。使用侧边栏按钮创建一个。",
         "databaseDefaultName": "无标题数据库"

@@ -371,6 +371,7 @@ LANGUAGES = [
     ("pl", "Polish"),
     ("ko", "Korean"),
     ("uk", "Ukrainian"),
+    ("zh-hans", "Simplified Chinese"),
 ]
 
 TIME_ZONE = "UTC"

@@ -3,6 +3,25 @@
         "page": "页",
         "of": "总{pages}页"
     },
+    "workspaceSearch": {
+        "title": "搜索",
+        "searchEverything": "搜索...",
+        "searching": "正在搜索...",
+        "noResults": "未找到结果",
+        "noResultsSubtitle": "没有找到与“{searchTerm}”匹配的内容",
+        "welcome": "搜索工作区中的所有内容",
+        "welcomeSubtitle": "使用上方的搜索框查找应用、数据表、字段等内容",
+        "navigate": "导航",
+        "select": "选择",
+        "close": "关闭",
+        "empty": "（空）",
+        "types": {
+            "applications": "应用",
+            "tables": "数据表",
+            "fields": "字段",
+            "rows": "行"
+        }
+    },
     "copied": {
         "label": "已复制！"
     },
@@ -25,6 +44,8 @@
         "logoff": "注销",
         "errorNoWorkspace": "你没有任何群组。",
         "admin": "管理员",
+        "home": "主页",
+        "notifications": "通知",
         "dashboard": "仪表板",
         "trash": "回收站",
         "settings": "设置",
@@ -139,6 +160,7 @@
     "workspaceContext": {
         "renameWorkspace": "重命名群组",
         "members": "成员",
+        "auditLog": "审计日志",
         "viewTrash": "查看回收站",
         "leaveWorkspace": "离开群组",
         "deleteWorkspace": "删除群组"
@@ -455,14 +477,18 @@
                 "teams": "团队",
                 "email": "电子邮箱",
                 "role": "默认角色",
-                "name": "名字"
+                "name": "姓名",
+                "highestRole": "最高角色",
+                "highestRoleHelpText": "此用户在该工作区中直接获得或通过团队获得的最高角色",
+                "highestRoleInstanceHelpText": "此用户在当前实例中拥有的最高角色",
+                "2fa": "双重验证"
             },
             "actions": {
                 "remove": "从组中移除",
                 "copyEmail": "复制电子邮件"
             },
-            "title": "{userAmount} 成员在 {groupName}",
-            "inviteMember": "邀请为成员"
+            "title": "{workspaceName} 中有 {userAmount} 名成员",
+            "inviteMember": "邀请成员"
         },
         "invitesTable": {
             "columns": {
@@ -474,7 +500,7 @@
                 "copyEmail": "复制电子邮件",
                 "remove": "取消邀请"
             },
-            "title": "{invitesAmount} 待定邀请在 {groupName}"
+            "title": "{workspaceName} 中有 {invitesAmount} 个待处理邀请"
         },
         "invitesTabTitle": "邀请"
     },
@@ -509,7 +535,15 @@
         "selectAll": "全选"
     },
     "editRoleContext": {
-        "billableRolesLink": "计费角色文档"
+        "billableRolesLink": "计费角色文档",
+        "additionalRoles": "其他角色"
+    },
+    "highestPaidRoleField": {
+        "billable": "计费"
+    },
+    "twoFactorAuthField": {
+        "enabled": "已启用",
+        "disabled": "已禁用"
     },
     "user": {
         "isStaff": "工作人员与否",
