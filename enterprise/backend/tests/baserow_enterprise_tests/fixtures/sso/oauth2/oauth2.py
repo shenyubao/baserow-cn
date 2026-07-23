@@ -1,4 +1,5 @@
 from baserow_enterprise.sso.oauth2.models import (
+    DingTalkAuthProviderModel,
     FacebookAuthProviderModel,
     GitHubAuthProviderModel,
     GitLabAuthProviderModel,
@@ -13,6 +14,7 @@ class OAuth2Fixture:
 
     def create_oauth_provider(self, type, **kwargs):
         model_mapping = {
+            "dingtalk": DingTalkAuthProviderModel,
             "facebook": FacebookAuthProviderModel,
             "google": GoogleAuthProviderModel,
             "gitlab": GitLabAuthProviderModel,

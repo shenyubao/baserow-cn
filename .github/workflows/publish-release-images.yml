@@ -2,6 +2,8 @@ name: Publish Docker Hub Image
 
 on:
   push:
+    branches:
+      - develop
     tags:
       - "*"
   workflow_dispatch:
@@ -14,7 +16,7 @@ on:
 
 concurrency:
   group: docker-publish-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 env:
   GHCR_REGISTRY: ghcr.io

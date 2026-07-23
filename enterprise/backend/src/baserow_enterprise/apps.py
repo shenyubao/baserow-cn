@@ -222,6 +222,7 @@ class BaserowEnterpriseConfig(AppConfig):
 
         from baserow.core.registries import auth_provider_type_registry
         from baserow_enterprise.sso.oauth2.auth_provider_types import (
+            DingTalkAuthProviderType,
             FacebookAuthProviderType,
             GitHubAuthProviderType,
             GitLabAuthProviderType,
@@ -232,6 +233,7 @@ class BaserowEnterpriseConfig(AppConfig):
 
         auth_provider_type_registry.register(SamlAuthProviderType())
         auth_provider_type_registry.register(GoogleAuthProviderType())
+        auth_provider_type_registry.register(DingTalkAuthProviderType())
         auth_provider_type_registry.register(FacebookAuthProviderType())
         auth_provider_type_registry.register(GitHubAuthProviderType())
         auth_provider_type_registry.register(GitLabAuthProviderType())

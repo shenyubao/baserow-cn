@@ -17,6 +17,7 @@ import assistantStore from '@baserow_enterprise/store/assistant'
 import { PasswordAuthProviderType as CorePasswordAuthProviderType } from '@baserow/modules/core/authProviderTypes'
 import { MadeWithBaserowBuilderPageDecoratorType } from '@baserow_enterprise/builderPageDecoratorTypes'
 import {
+  DingTalkAuthProviderType,
   FacebookAuthProviderType,
   GitHubAuthProviderType,
   GitLabAuthProviderType,
@@ -138,6 +139,7 @@ export default defineNuxtPlugin({
     $registry.register('authProvider', new PasswordAuthProviderType(context))
     $registry.register('authProvider', new SamlAuthProviderType(context))
     $registry.register('authProvider', new GoogleAuthProviderType(context))
+    $registry.register('authProvider', new DingTalkAuthProviderType(context))
     $registry.register('authProvider', new FacebookAuthProviderType(context))
     $registry.register('authProvider', new GitHubAuthProviderType(context))
     $registry.register('authProvider', new GitLabAuthProviderType(context))

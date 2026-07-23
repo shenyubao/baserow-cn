@@ -26,7 +26,7 @@ from baserow_enterprise.api.sso.utils import (
     redirect_to_sign_in_error_page,
     redirect_user_on_success,
 )
-from baserow_enterprise.sso.exceptions import AuthFlowError
+from baserow_enterprise.sso.exceptions import AuthFlowError, AuthProviderEmailMissing
 from baserow_enterprise.sso.utils import is_sso_feature_active
 
 
@@ -112,6 +112,24 @@ class OAuth2CallbackView(APIView):
                 type=OpenApiTypes.STR,
                 description="The code returned by the IDP.",
             ),
+            OpenApiParameter(
+                name="authCode",
+                location=OpenApiParameter.QUERY,
+                type=OpenApiTypes.STR,
+                description="The authorization code returned by DingTalk.",
+            ),
+            OpenApiParameter(
+                name="state",
+                location=OpenApiParameter.QUERY,
+                type=OpenApiTypes.STR,
+                description="The OAuth state returned by the IDP.",
+            ),
+            OpenApiParameter(
+                name="error",
+                location=OpenApiParameter.QUERY,
+                type=OpenApiTypes.STR,
+                description="An authorization error returned by the IDP.",
+            ),
         ],
         tags=["Auth"],
         operation_id="oauth_provider_login_callback",
@@ -127,6 +145,7 @@ class OAuth2CallbackView(APIView):
     @map_sso_exceptions(
         {
             AuthProviderModelNotFound: SsoErrorCode.PROVIDER_DOES_NOT_EXIST,
+            AuthProviderEmailMissing: SsoErrorCode.PROVIDER_EMAIL_MISSING,
             AuthFlowError: SsoErrorCode.AUTH_FLOW_ERROR,
             DeactivatedUserException: SsoErrorCode.USER_DEACTIVATED,
             DifferentAuthProvider: SsoErrorCode.DIFFERENT_PROVIDER,
@@ -149,12 +168,16 @@ class OAuth2CallbackView(APIView):
         provider = AuthProviderHandler.get_auth_provider_by_id(provider_id)
 
         logger.debug(
-            "OAuth2 callback request GET query params: {0}", dict(request.query_params)
+            "OAuth2 callback request GET query parameter keys: {0}",
+            list(request.query_params.keys()),
         )
-        logger.debug("OAuth2 callback session data: {0}", request.session._session)
+        logger.debug("OAuth2 callback session keys: {0}", list(request.session.keys()))
 
-        code = request.query_params.get("code", None)
-        user_info, original_url = provider.get_type().get_user_info(
+        provider_type = provider.get_type()
+        code = provider_type.get_code_from_callback(
+            request.query_params, request.session
+        )
+        user_info, original_url = provider_type.get_user_info(
             provider, code, request.session
         )
         logger.debug("OAuth2 extracted user info: {0}", user_info)
@@ -162,6 +185,6 @@ class OAuth2CallbackView(APIView):
         (
             user,
             _,
-        ) = provider.get_type().get_or_create_user_and_sign_in(provider, user_info)
+        ) = provider_type.get_or_create_user_and_sign_in(provider, user_info)
 
         return redirect_user_on_success(user, original_url)

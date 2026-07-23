@@ -282,6 +282,7 @@
     "errorUserDeactivated": "user has been disabled.",
     "errorProviderDoesNotExist": "this authentication provider doesn't exist or is not available.",
     "errorAuthFlowError": "an error occurred during the authentication flow with the selected provider.",
+    "errorProviderEmailMissing": "the authentication provider did not return a valid email address. Please add an email address to your DingTalk profile or contact your administrator.",
     "errorDifferentProvider": "please use the provider that you originally signed up with.",
     "errorWorkspaceInvitationEmailMismatch": "your email address does not match with the invitation.",
     "errorSignupDisabled": "sign up has been disabled by the administrator."
@@ -409,7 +410,7 @@
   },
   "enterpriseFeatures": {
     "sso": "Single Sign On",
-    "ssoContent": "Enable secure and seamless logins with SAML, Google, Facebook, GitHub, GitLab, or OpenID Connect. Supports multiple providers at once. Note that both Baserow as a tool, and the application builder authentication system support SSO.",
+    "ssoContent": "Enable secure and seamless logins with SAML, Google, DingTalk, Facebook, GitHub, GitLab, or OpenID Connect. Supports multiple providers at once. Note that both Baserow as a tool, and the application builder authentication system support SSO.",
     "rbac": "Role-based access control",
     "rbacContent": "Manage permissions with precision. Assign roles like admin, builder, editor, commenter, or viewer at the workspace, database, table, and view level. You can also manage access by team.",
     "auditLogs": "Audit logs",

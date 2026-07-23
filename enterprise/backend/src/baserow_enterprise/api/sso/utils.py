@@ -22,6 +22,7 @@ class SsoErrorCode(Enum):
     USER_DEACTIVATED = "errorUserDeactivated"
     PROVIDER_DOES_NOT_EXIST = "errorProviderDoesNotExist"
     AUTH_FLOW_ERROR = "errorAuthFlowError"
+    PROVIDER_EMAIL_MISSING = "errorProviderEmailMissing"
     DIFFERENT_PROVIDER = "errorDifferentProvider"
     GROUP_INVITATION_EMAIL_MISMATCH = "errorWorkspaceInvitationEmailMismatch"
     SIGNUP_DISABLED = "errorSignupDisabled"

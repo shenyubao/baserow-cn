@@ -13,6 +13,7 @@ from rest_framework.status import (
     HTTP_404_NOT_FOUND,
 )
 
+from baserow_enterprise.sso.oauth2.models import DingTalkAuthProviderModel
 from baserow_enterprise.sso.saml.auth_provider_types import SamlAuthProviderType
 from baserow_enterprise.sso.saml.models import SamlAuthProviderModel
 
@@ -429,7 +430,7 @@ def test_admin_cannot_delete_saml_provider_without_an_enterprise_license(
 def test_admin_can_delete_saml_provider_with_an_enterprise_license(
     api_client, data_fixture, enterprise_data_fixture
 ):
-    unrelated_provider = enterprise_data_fixture.create_saml_auth_provider()
+    enterprise_data_fixture.create_saml_auth_provider()
     saml_provider_1 = enterprise_data_fixture.create_saml_auth_provider()
 
     _, token = enterprise_data_fixture.create_enterprise_admin_user_and_token()
@@ -540,6 +541,7 @@ def test_admin_can_get_saml_provider_with_an_enterprise_license(
     "provider_type,extra_params",
     [
         ("google", {}),
+        ("dingtalk", {}),
         ("facebook", {}),
         ("github", {}),
         ("gitlab", {"base_url": "https://gitlab.com"}),
@@ -615,10 +617,54 @@ def test_create_and_get_oauth2_provider(
     assert response_json[provider_type]["items"][0]["redirect_url"]
 
 
+@pytest.mark.django_db
+def test_admin_cannot_create_dingtalk_provider_without_enterprise_license(
+    api_client, data_fixture
+):
+    _, token = data_fixture.create_user_and_token(is_staff=True)
+
+    response = api_client.post(
+        reverse("api:enterprise:admin:auth_provider:list"),
+        {
+            "type": "dingtalk",
+            "name": "DingTalk",
+            "client_id": "app-key",
+            "secret": "app-secret",
+        },
+        format="json",
+        HTTP_AUTHORIZATION=f"JWT {token}",
+    )
+
+    assert response.status_code == HTTP_402_PAYMENT_REQUIRED
+
+
+@pytest.mark.django_db
+@override_settings(DEBUG=True)
+def test_admin_can_delete_dingtalk_provider(
+    api_client, data_fixture, enterprise_data_fixture
+):
+    data_fixture.create_password_provider()
+    provider = enterprise_data_fixture.create_oauth_provider(type="dingtalk")
+    _, token = enterprise_data_fixture.create_enterprise_admin_user_and_token()
+
+    response = api_client.delete(
+        reverse(
+            "api:enterprise:admin:auth_provider:item",
+            kwargs={"auth_provider_id": provider.id},
+        ),
+        format="json",
+        HTTP_AUTHORIZATION=f"JWT {token}",
+    )
+
+    assert response.status_code == HTTP_204_NO_CONTENT
+    assert not DingTalkAuthProviderModel.objects.filter(id=provider.id).exists()
+
+
 @pytest.mark.parametrize(
     "provider_type,required_params",
     [
         ("google", ["name", "client_id", "secret"]),
+        ("dingtalk", ["name", "client_id", "secret"]),
         ("facebook", ["name", "client_id", "secret"]),
         ("github", ["name", "client_id", "secret"]),
         ("gitlab", ["name", "client_id", "secret", "base_url"]),
@@ -651,6 +697,7 @@ def test_create_oauth2_provider_required_fields(
     "provider_type,extra_params",
     [
         ("google", {}),
+        ("dingtalk", {}),
         ("facebook", {}),
         ("github", {}),
         ("gitlab", {"base_url": "https://gitlab.com"}),
@@ -668,7 +715,7 @@ def test_update_oauth2_provider(
 
     admin, token = enterprise_data_fixture.create_enterprise_admin_user_and_token()
 
-    unrelated_provider = enterprise_data_fixture.create_saml_auth_provider()
+    enterprise_data_fixture.create_saml_auth_provider()
     provider = enterprise_data_fixture.create_oauth_provider(
         type=provider_type, **extra_params
     )

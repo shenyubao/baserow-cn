@@ -14,3 +14,9 @@ class AuthFlowError(Exception):
     """
     Error occured during the auth flow.
     """
+
+
+class AuthProviderEmailMissing(AuthFlowError):
+    """
+    Raised when an authentication provider does not return a valid user email.
+    """

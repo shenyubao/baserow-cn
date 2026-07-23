@@ -11,6 +11,7 @@ import LoginButton from '@baserow_enterprise/components/admin/login/LoginButton.
 import PasswordAuthIcon from '@baserow/modules/core/assets/images/providers/Key.svg?url'
 import SAMLIcon from '@baserow_enterprise/assets/images/providers/LockKey.svg?url'
 import GoogleIcon from '@baserow_enterprise/assets/images/providers/Google.svg?url'
+import DingTalkIcon from '@baserow_enterprise/assets/images/providers/DingTalk.svg?url'
 import FacebookIcon from '@baserow_enterprise/assets/images/providers/Facebook.svg?url'
 import GitHubIcon from '@baserow_enterprise/assets/images/providers/GitHub.svg?url'
 import GitLabIcon from '@baserow_enterprise/assets/images/providers/GitLab.svg?url'
@@ -205,6 +206,30 @@ export class GoogleAuthProviderType extends OAuth2AuthProviderTypeMixin(
 
   getProviderName(provider) {
     return provider.name ? provider.name : `Google`
+  }
+
+  getOrder() {
+    return 50
+  }
+}
+
+export class DingTalkAuthProviderType extends OAuth2AuthProviderTypeMixin(
+  AuthProviderType
+) {
+  static getType() {
+    return 'dingtalk'
+  }
+
+  getIcon() {
+    return DingTalkIcon
+  }
+
+  getName() {
+    return 'DingTalk'
+  }
+
+  getProviderName(provider) {
+    return provider.name ? provider.name : this.getName()
   }
 
   getOrder() {

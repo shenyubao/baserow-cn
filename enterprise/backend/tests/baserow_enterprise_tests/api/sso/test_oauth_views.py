@@ -14,11 +14,15 @@ from baserow.api.user.jwt import get_user_from_token
 from baserow.core.auth_provider.types import UserInfo
 from baserow.core.handler import CoreHandler
 from baserow.core.models import Settings, WorkspaceUser
-from baserow_enterprise.sso.exceptions import AuthFlowError
+from baserow_enterprise.sso.exceptions import AuthFlowError, AuthProviderEmailMissing
 
 GET_USER_INFO = (
     "baserow_enterprise.sso.oauth2.auth_provider_types."
     "GoogleAuthProviderType.get_user_info"
+)
+DINGTALK_GET_USER_INFO = (
+    "baserow_enterprise.sso.oauth2.auth_provider_types."
+    "DingTalkAuthProviderType.get_user_info"
 )
 
 
@@ -182,6 +186,80 @@ def test_oauth2_callback_signup_success(api_client, enterprise_data_fixture):
         user = get_user_from_token(params["token"], token_class=RefreshToken)
         assert user.email == "testuser@example.com"
         assert user.first_name == "Test User"
+
+
+@pytest.mark.django_db
+@override_settings(DEBUG=True)
+def test_dingtalk_callback_signup_success(api_client, enterprise_data_fixture):
+    enterprise_data_fixture.enable_enterprise()
+    provider = enterprise_data_fixture.create_oauth_provider(
+        type="dingtalk",
+        client_id="ding-app-key",
+        secret="app-secret",
+    )
+
+    with patch(
+        DINGTALK_GET_USER_INFO,
+        create_get_user_info_stub(provider),
+    ):
+        session = api_client.session
+        session["oauth_state"] = "generated-oauth-state"
+        session["oauth_request_data"] = json.dumps({"original": "templates"})
+        session.save()
+        api_client.cookies[settings.SESSION_COOKIE_NAME] = session.session_key
+
+        response = api_client.get(
+            reverse(
+                "api:enterprise_sso_oauth2:callback",
+                kwargs={"provider_id": provider.id},
+            )
+            + "?authCode=validcode&state=generated-oauth-state",
+            format="json",
+        )
+
+    assert response.status_code == HTTP_302_FOUND
+    assert response.headers["Location"].startswith(
+        f"{settings.PUBLIC_WEB_FRONTEND_URL}/templates?token="
+    )
+    parsed_url = urlparse(response.headers["Location"])
+    params = dict(parse_qsl(parsed_url.query))
+    user = get_user_from_token(params["token"], token_class=RefreshToken)
+    assert user.email == "testuser@example.com"
+    assert user.first_name == "Test User"
+    assert provider.users.filter(id=user.id).exists()
+
+
+@pytest.mark.django_db
+@override_settings(DEBUG=True)
+def test_dingtalk_callback_missing_email_error(api_client, enterprise_data_fixture):
+    enterprise_data_fixture.enable_enterprise()
+    provider = enterprise_data_fixture.create_oauth_provider(type="dingtalk")
+
+    def get_user_info_raise_error(self, instance, code, session):
+        raise AuthProviderEmailMissing()
+
+    with patch(DINGTALK_GET_USER_INFO, get_user_info_raise_error):
+        session = api_client.session
+        session["oauth_state"] = "generated-oauth-state"
+        session["oauth_request_data"] = json.dumps({})
+        session.save()
+        api_client.cookies[settings.SESSION_COOKIE_NAME] = session.session_key
+
+        response = api_client.get(
+            reverse(
+                "api:enterprise_sso_oauth2:callback",
+                kwargs={"provider_id": provider.id},
+            )
+            + "?authCode=validcode&state=generated-oauth-state",
+            format="json",
+        )
+
+    assert response.status_code == HTTP_302_FOUND
+    assert response.headers["Location"] == (
+        f"{settings.PUBLIC_WEB_FRONTEND_URL}/login/"
+        "error?error=errorProviderEmailMissing"
+    )
+    assert provider.users.count() == 0
 
 
 @pytest.mark.django_db
