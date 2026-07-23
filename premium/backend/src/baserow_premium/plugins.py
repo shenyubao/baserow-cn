@@ -3,6 +3,7 @@ from django.urls import include, path
 from baserow.core.registries import Plugin
 from baserow_premium.api import urls as api_urls
 from baserow_premium.license.plugin import LicensePlugin
+from baserow_premium.license.policy import AlwaysEnabledLicensePlugin
 
 
 class PremiumPlugin(Plugin):
@@ -14,4 +15,4 @@ class PremiumPlugin(Plugin):
         ]
 
     def get_license_plugin(self, cache_queries: bool = False) -> LicensePlugin:
-        return LicensePlugin(cache_queries)
+        return AlwaysEnabledLicensePlugin(cache_queries)

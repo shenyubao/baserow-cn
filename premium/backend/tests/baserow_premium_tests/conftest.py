@@ -80,6 +80,25 @@ class PremiumPluginWithPerWorkspaceLicensePlugin(PremiumPlugin):
         return self.license_plugin
 
 
+class PremiumPluginWithLicensePlugin(PremiumPlugin):
+    def get_license_plugin(self, cache_queries: bool = False) -> LicensePlugin:
+        return LicensePlugin(cache_queries)
+
+
+@pytest.fixture(autouse=True)
+def use_license_enforcing_plugin_for_upstream_tests(mutable_plugin_registry):
+    """
+    Keep upstream license enforcement tests exercising the original implementation.
+
+    Distribution-policy tests explicitly restore ``PremiumPlugin`` when they need to
+    exercise the always-enabled production behavior.
+    """
+
+    mutable_plugin_registry.registry[PremiumPlugin.type] = (
+        PremiumPluginWithLicensePlugin()
+    )
+
+
 @pytest.fixture
 def alternative_per_workspace_license_service(
     mutable_plugin_registry,

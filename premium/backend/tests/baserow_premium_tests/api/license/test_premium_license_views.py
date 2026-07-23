@@ -1,4 +1,5 @@
 from datetime import datetime, timezone
+from unittest.mock import patch
 
 from django.shortcuts import reverse
 from django.test.utils import override_settings
@@ -182,7 +183,8 @@ def test_admin_list_licenses(api_client, data_fixture, django_assert_num_queries
 @pytest.mark.django_db
 @override_settings(DEBUG=True)
 @responses.activate
-def test_admin_register_license(api_client, data_fixture):
+@patch("baserow_premium.license.handler.requests.post")
+def test_admin_register_license(mock_requests_post, api_client, data_fixture):
     data_fixture.update_settings(instance_id="1")
     normal_user, normal_token = data_fixture.create_user_and_token(is_staff=False)
     admin_user, admin_token = data_fixture.create_user_and_token(is_staff=True)
@@ -271,6 +273,8 @@ def test_admin_register_license(api_client, data_fixture):
         )
         assert response.status_code == HTTP_400_BAD_REQUEST
         assert response.json()["error"] == "ERROR_LICENSE_ALREADY_EXISTS"
+
+    mock_requests_post.assert_not_called()
 
 
 @pytest.mark.django_db
@@ -732,23 +736,10 @@ def test_admin_check_license(api_client, data_fixture):
     assert response.status_code == HTTP_404_NOT_FOUND
     assert response.json()["error"] == "ERROR_LICENSE_DOES_NOT_EXIST"
 
-    with freeze_time("2021-07-01 12:00"):
-        responses.add(
-            responses.POST,
-            "http://baserow-saas-backend:8000/api/saas/licenses/check/",
-            json={
-                VALID_ONE_SEAT_LICENSE.decode(): {
-                    "type": "invalid",
-                    "detail": "",
-                },
-                VALID_TWO_SEAT_LICENSE.decode(): {
-                    "type": "ok",
-                    "detail": "",
-                },
-            },
-            status=200,
-        )
-
+    with (
+        freeze_time("2021-07-01 12:00"),
+        patch("baserow_premium.license.handler.requests.post") as request,
+    ):
         admin_token = data_fixture.generate_token(admin_user)
         response = api_client.get(
             reverse(
@@ -758,7 +749,8 @@ def test_admin_check_license(api_client, data_fixture):
             format="json",
             HTTP_AUTHORIZATION=f"JWT {admin_token}",
         )
-        assert response.status_code == HTTP_204_NO_CONTENT
+        assert response.status_code == HTTP_200_OK
+        assert response.json()["id"] == license_1.id
 
         response = api_client.get(
             reverse(
@@ -773,3 +765,4 @@ def test_admin_check_license(api_client, data_fixture):
         assert response_json["id"] == license_2.id
         assert response_json["license_id"] == "2"
         assert len(response_json["users"]) == 0
+        request.assert_not_called()

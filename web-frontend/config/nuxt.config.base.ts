@@ -28,14 +28,9 @@ function baserowModuleConfig(
     `./modules/builder/module.js`,
     `./modules/automation/module.js`,
     `./modules/integrations/module.js`,
+    premiumBase + '/modules/baserow_premium/module.js',
+    enterpriseBase + '/modules/baserow_enterprise/module.js',
   ]
-
-  if (!process.env.BASEROW_OSS_ONLY) {
-    baseModules.push(
-      premiumBase + '/modules/baserow_premium/module.js',
-      enterpriseBase + '/modules/baserow_enterprise/module.js'
-    )
-  }
 
   const modules = baseModules.concat(additionalModules)
 

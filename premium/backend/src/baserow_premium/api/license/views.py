@@ -26,8 +26,8 @@ from baserow_premium.license.exceptions import (
     UnsupportedLicenseError,
     UserAlreadyOnLicenseError,
 )
-from baserow_premium.license.handler import LicenseHandler
 from baserow_premium.license.models import License
+from baserow_premium.license.policy import LocalOnlyLicenseHandler as LicenseHandler
 
 from .errors import (
     ERROR_CANT_MANUALLY_CHANGE_SEATS,
@@ -58,11 +58,9 @@ class AdminLicensesView(APIView):
         tags=["Admin"],
         operation_id="admin_licenses",
         description=(
-            "Lists all the valid licenses that are registered to this instance. A "
-            "premium license can be used to unlock the premium features for a fixed "
-            "amount of users. An enterprise license can similarly be used to "
-            "unlock enterprise features. More information about self hosted licenses "
-            "can be found on our pricing page https://baserow.io/pricing."
+            "Lists all the valid licenses that are registered locally for "
+            "administrative and usage-tracking purposes. Feature availability does "
+            "not depend on these records."
         ),
         responses={
             200: LicenseSerializer(many=True),
@@ -84,11 +82,11 @@ class AdminLicensesView(APIView):
         tags=["Admin"],
         operation_id="admin_register_license",
         description=(
-            "Registers a new license. After registering you can assign users to the "
-            "license that will be able to use the license's features while the license "
-            "is active. If an existing license with the same `license_id` already "
-            "exists and the provided license has been issued later than that one, "
-            "the existing one will be upgraded."
+            "Registers a signed license locally for administrative and usage-tracking "
+            "purposes. If an existing license with the same `license_id` already "
+            "exists and the provided license has been issued later, the existing "
+            "record will be upgraded. Feature availability does not depend on this "
+            "record."
         ),
         request=RegisterLicenseSerializer,
         responses={
@@ -451,11 +449,8 @@ class AdminCheckLicense(APIView):
         ],
         operation_id="admin_license_check",
         description=(
-            "This endpoint checks with the authority if the license needs to be "
-            "updated. It also checks if the license is operating within its limits "
-            "and might take action on that. It could also happen that the license has "
-            "been deleted because there is an instance id mismatch or because it's "
-            "invalid. In that case a `204` status code is returned."
+            "Refreshes the locally calculated license validity and usage information. "
+            "No remote license authority is contacted."
         ),
         responses={
             200: LicenseWithUsersSerializer,

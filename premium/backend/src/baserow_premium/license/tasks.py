@@ -8,17 +8,17 @@ from baserow.config.celery import app
 @app.task(bind=True, queue="export")
 def license_check(self):
     """
-    Periodic tasks that check all the licenses with the authority.
+    Periodic task that refreshes all license validity and usage information locally.
     """
 
-    from .handler import LicenseHandler
     from .models import License
+    from .policy import LocalOnlyLicenseHandler
 
     all_licenses = License.objects.all()
 
     if len(all_licenses) > 0:
         with transaction.atomic():
-            LicenseHandler.check_licenses(all_licenses)
+            LocalOnlyLicenseHandler.check_licenses(all_licenses)
 
 
 # noinspection PyUnusedLocal
