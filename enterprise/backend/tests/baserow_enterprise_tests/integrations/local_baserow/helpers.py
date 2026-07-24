@@ -13,6 +13,7 @@ def populate_local_baserow_test_data(data_fixture, role_name="", extra_fields=No
     builder = data_fixture.create_builder_application(user=user, workspace=workspace)
     domain = data_fixture.create_builder_custom_domain(
         builder=builder,
+        user=user,
     )
     database = data_fixture.create_database_application(user=user, workspace=workspace)
     data_fixture.create_database_table(database=database)
