@@ -20,6 +20,7 @@ import {
   LocalBaserowAggregateRowsServiceType,
 } from '@baserow/modules/integrations/localBaserow/serviceTypes'
 import slackIntegration from '@baserow/modules/integrations/slack/assets/images/slack.svg?url'
+import dingtalkIntegration from '@baserow/modules/integrations/dingtalk/assets/images/dingtalk.svg?url'
 import localBaserowIntegration from '@baserow/modules/integrations/localBaserow/assets/images/localBaserowIntegration.svg?url'
 import {
   CoreCSVFileReaderServiceType,
@@ -34,6 +35,7 @@ import {
 import { AIAgentServiceType } from '@baserow/modules/integrations/ai/serviceTypes'
 import { uuid } from '@baserow/modules/core/utils/string'
 import { SlackWriteMessageServiceType } from '@baserow/modules/integrations/slack/serviceTypes'
+import { DingTalkSendMessageServiceType } from '@baserow/modules/integrations/dingtalk/serviceTypes'
 
 export class NodeType extends Registerable {
   /**
@@ -1139,6 +1141,35 @@ export class SlackWriteMessageNodeType extends ActionNodeTypeMixin(NodeType) {
     return this.app.$registry.get(
       'service',
       SlackWriteMessageServiceType.getType()
+    )
+  }
+}
+
+export class DingTalkSendMessageNodeType extends ActionNodeTypeMixin(NodeType) {
+  static getType() {
+    return 'dingtalk_send_message'
+  }
+
+  getOrder() {
+    return 91
+  }
+
+  get iconClass() {
+    return ''
+  }
+
+  get image() {
+    return dingtalkIntegration
+  }
+
+  get name() {
+    return this.app.$i18n.t('nodeType.dingtalkSendMessageName')
+  }
+
+  get serviceType() {
+    return this.app.$registry.get(
+      'service',
+      DingTalkSendMessageServiceType.getType()
     )
   }
 }

@@ -130,12 +130,14 @@ class UpdateUserActionType(ActionType):
         user_email: str
         first_name: Optional[str]
         language: Optional[str]
+        phone: Optional[str] = None
 
     @classmethod
     def do(
         cls,
         user: AbstractUser,
         first_name: Optional[str] = None,
+        phone: Optional[str] = None,
         language: Optional[str] = None,
         email_notification_frequency: Optional[str] = None,
         completed_onboarding: Optional[bool] = None,
@@ -147,6 +149,7 @@ class UpdateUserActionType(ActionType):
 
         :param user: The user that will be updated.
         :param first_name: The first name of the user.
+        :param phone: The user's private phone number.
         :param language: The language of the user.
         :param email_notification_frequency: The frequency chosen by the user to
             receive email notifications.
@@ -160,6 +163,7 @@ class UpdateUserActionType(ActionType):
         user = UserHandler().update_user(
             user,
             first_name=first_name,
+            phone=phone,
             language=language,
             email_notification_frequency=email_notification_frequency,
             completed_onboarding=completed_onboarding,
@@ -168,7 +172,13 @@ class UpdateUserActionType(ActionType):
 
         cls.register_action(
             user=user,
-            params=cls.Params(user.id, user.email, first_name, language),
+            params=cls.Params(
+                user_id=user.id,
+                user_email=user.email,
+                first_name=first_name,
+                language=language,
+                phone=phone,
+            ),
             scope=cls.scope(),
         )
         return user

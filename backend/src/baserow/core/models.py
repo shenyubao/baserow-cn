@@ -186,6 +186,13 @@ class UserProfile(models.Model):
         help_text="An ISO 639 language code (with optional variant) "
         "selected by the user. Ex: en-GB.",
     )
+    phone = models.CharField(
+        max_length=32,
+        blank=True,
+        default="",
+        db_default="",
+        help_text="The user's private phone number.",
+    )
     to_be_deleted = models.BooleanField(
         default=False,
         help_text="True if the user is pending deletion. "

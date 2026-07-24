@@ -33,6 +33,7 @@ import {
   CoreManualTriggerNodeType,
   AIAgentActionNodeType,
   SlackWriteMessageNodeType,
+  DingTalkSendMessageNodeType,
 } from '@baserow/modules/automation/nodeTypes'
 import {
   DuplicateAutomationWorkflowJobType,
@@ -125,6 +126,7 @@ export default defineNuxtPlugin({
     $registry.register('node', new CoreCSVFileReaderNodeType(context))
     $registry.register('node', new CoreStartWorkflowNodeType(context))
     $registry.register('node', new SlackWriteMessageNodeType(context))
+    $registry.register('node', new DingTalkSendMessageNodeType(context))
     $registry.register('node', new LocalBaserowDeleteRowActionNodeType(context))
     $registry.register('node', new LocalBaserowGetRowActionNodeType(context))
     $registry.register('node', new LocalBaserowListRowsActionNodeType(context))

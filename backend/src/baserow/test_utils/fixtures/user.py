@@ -46,6 +46,7 @@ class UserFixtures:
         web_socket_id = kwargs.pop("web_socket_id", None)
 
         profile_data["language"] = kwargs.pop("language", "en")
+        profile_data["phone"] = kwargs.pop("phone", "")
         profile_data["to_be_deleted"] = kwargs.pop("to_be_deleted", False)
         profile_data["concurrency_limit"] = kwargs.pop("concurrency_limit", None)
         profile_data["email_notification_frequency"] = kwargs.pop(

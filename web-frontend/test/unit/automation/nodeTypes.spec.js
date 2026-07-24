@@ -37,6 +37,7 @@ describe('Automation node types', () => {
       'csv_file_reader',
       'xls_file_reader',
       'slack_write_message',
+      'dingtalk_send_message',
     ])
   })
 })

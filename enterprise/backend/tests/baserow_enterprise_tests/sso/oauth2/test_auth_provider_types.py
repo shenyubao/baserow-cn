@@ -17,6 +17,7 @@ from cryptography.hazmat.primitives.asymmetric import rsa
 
 import advocate
 from advocate.exceptions import UnacceptableAddressException
+from baserow.core.auth_provider.types import UserInfo
 from baserow.core.registries import auth_provider_type_registry
 from baserow_enterprise.sso.exceptions import (
     AuthFlowError,
@@ -330,7 +331,11 @@ def test_dingtalk_get_user_info(enterprise_data_fixture):
     responses.add(
         responses.GET,
         provider_type.USER_INFO_URL,
-        json={"nick": " Test User ", "email": " testuser@example.com "},
+        json={
+            "nick": " Test User ",
+            "email": " testuser@example.com ",
+            "mobile": " 13800138000 ",
+        },
         status=200,
     )
 
@@ -338,9 +343,41 @@ def test_dingtalk_get_user_info(enterprise_data_fixture):
 
     assert user_info.email == "testuser@example.com"
     assert user_info.name == "Test User"
+    assert user_info.phone == "13800138000"
     assert user_info.workspace_invitation_token == "invitation-token"
     assert user_info.language == "zh-hans"
     assert original == "templates"
+
+
+@pytest.mark.django_db
+def test_dingtalk_sign_in_syncs_non_empty_phone(enterprise_data_fixture):
+    provider = enterprise_data_fixture.create_oauth_provider(type="dingtalk")
+    provider_type = auth_provider_type_registry.get_by_model(provider)
+    user = enterprise_data_fixture.create_user(
+        email="testuser@example.com", phone="old-phone"
+    )
+    provider.users.add(user)
+
+    signed_in_user, created = provider_type.get_or_create_user_and_sign_in(
+        provider,
+        UserInfo(
+            email=user.email,
+            name=user.first_name,
+            phone="13800138000",
+        ),
+    )
+
+    assert created is False
+    assert signed_in_user.id == user.id
+    user.profile.refresh_from_db()
+    assert user.profile.phone == "13800138000"
+
+    provider_type.get_or_create_user_and_sign_in(
+        provider,
+        UserInfo(email=user.email, name=user.first_name),
+    )
+    user.profile.refresh_from_db()
+    assert user.profile.phone == "13800138000"
 
 
 @pytest.mark.parametrize("email", [None, "", "  ", 123])

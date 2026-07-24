@@ -7,6 +7,7 @@
     "localBaserow": "Local Baserow",
     "smtp": "SMTP Email",
     "slackBot": "Slack Bot",
+    "dingtalkCustomRobot": "DingTalk Custom Robot",
     "ai": "AI"
   },
   "localBaserowIntegrationType": {
@@ -21,6 +22,10 @@
   "slackBotIntegrationType": {
     "slackBotSummary": "Slack Bot",
     "slackBotNoToken": "Slack Bot - Not configured"
+  },
+  "dingtalkCustomRobotIntegrationType": {
+    "configuredSummary": "DingTalk Custom Robot",
+    "notConfiguredSummary": "DingTalk Custom Robot - Not configured"
   },
   "serviceType": {
     "localBaserowGetRow": "Get a single row",
@@ -96,7 +101,12 @@
     "slackWriteMessageDescription": "Sends a message to a specific Slack #channel",
     "slackWriteMessageMissingChannel": "A channel is required.",
     "slackWriteMessageMissingMessage": "A message is required.",
-    "slackWriteMessageMissingIntegration": "No Slack integration selected."
+    "slackWriteMessageMissingIntegration": "No Slack integration selected.",
+    "dingtalkSendMessage": "Send a DingTalk message",
+    "dingtalkSendMessageDescription": "Sends a text or Markdown message with optional mentions using a DingTalk custom robot.",
+    "dingtalkSendMessageMissingIntegration": "No DingTalk integration selected.",
+    "dingtalkSendMessageMissingMessage": "A message is required.",
+    "dingtalkSendMessageMissingTitle": "A title is required for Markdown messages."
   },
   "userSourceType": {
     "localBaserow": "Baserow table authentication"
@@ -268,6 +278,34 @@
     "messageLabel": "Message",
     "messagePlaceholder": "Enter a message...",
     "channelNoPrefix": "Remove the '#' before the channel name."
+  },
+  "dingtalkCustomRobotForm": {
+    "webhookLabel": "Webhook URL",
+    "webhookPlaceholder": "https://oapi.dingtalk.com/robot/send?access_token=...",
+    "secretLabel": "Signing secret",
+    "secretPlaceholder": "SEC...",
+    "secretHelp": "Leave empty when the robot does not use signature verification.",
+    "setupHelp": "Create a custom robot in the DingTalk group, copy its Webhook URL, and enter the signing secret if signature verification is enabled.",
+    "invalidWebhook": "Enter a valid DingTalk custom robot Webhook URL."
+  },
+  "dingtalkSendMessageServiceForm": {
+    "alertMessage": "This action must be paired with a DingTalk custom robot integration.",
+    "integrationLabel": "Integration",
+    "messageTypeLabel": "Message type",
+    "messageTypeText": "Text",
+    "messageTypeMarkdown": "Markdown",
+    "titleLabel": "Markdown title",
+    "titlePlaceholder": "Enter a title...",
+    "messageLabel": "Message",
+    "messagePlaceholder": "Enter a message...",
+    "atAllLabel": "Mention everyone",
+    "baserowUsersLabel": "Baserow users",
+    "baserowUsersHelp": "Provide Baserow user IDs or collaborator objects. Every selected user must belong to this workspace and have a phone number.",
+    "baserowUsersPlaceholder": "Enter users or a formula...",
+    "mobilesLabel": "Additional mobile numbers",
+    "mobilesPlaceholder": "Enter an array or comma-separated mobile numbers...",
+    "userIdsLabel": "DingTalk user IDs",
+    "userIdsPlaceholder": "Enter an array or comma-separated DingTalk user IDs..."
   },
   "localBaserowTableSelector": {
     "viewFieldLabel": "View",

@@ -20,6 +20,24 @@
       </template>
     </FormGroup>
 
+    <FormGroup
+      :label="$t('accountForm.phoneLabel')"
+      small-label
+      :error="fieldHasErrors('phone')"
+      class="margin-bottom-2"
+    >
+      <FormInput
+        v-model="v$.values.phone.$model"
+        size="large"
+        :placeholder="$t('accountForm.phonePlaceholder')"
+        :error="fieldHasErrors('phone')"
+        @blur="v$.values.phone.$touch"
+      />
+      <template #error>
+        {{ v$.values.phone.$errors[0]?.$message }}
+      </template>
+    </FormGroup>
+
     <FormGroup :label="$t('accountForm.languageLabel')" small-label required>
       <Dropdown
         v-model="v$.values.language.$model"
@@ -62,9 +80,10 @@ export default {
   },
   data() {
     return {
-      allowedValues: ['first_name', 'language'],
+      allowedValues: ['first_name', 'phone', 'language'],
       values: {
         first_name: '',
+        phone: '',
         language: '',
       },
     }
@@ -74,6 +93,12 @@ export default {
     return {
       values: {
         language: {},
+        phone: {
+          maxLength: helpers.withMessage(
+            this.$t('error.maxLength', { max: 32 }),
+            maxLength(32)
+          ),
+        },
         first_name: {
           required: helpers.withMessage(
             this.$t('error.requiredField'),

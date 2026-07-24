@@ -19,3 +19,4 @@ class UserInfo:
     name: str
     language: Optional[str] = None
     workspace_invitation_token: Optional[str] = None
+    phone: Optional[str] = None

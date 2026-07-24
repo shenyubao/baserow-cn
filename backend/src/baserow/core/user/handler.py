@@ -324,6 +324,7 @@ class UserHandler:
         self,
         user: AbstractUser,
         first_name: Optional[str] = None,
+        phone: Optional[str] = None,
         language: Optional[str] = None,
         email_notification_frequency: Optional[str] = None,
         completed_onboarding: Optional[bool] = None,
@@ -335,6 +336,7 @@ class UserHandler:
 
         :param user: The user instance to update.
         :param first_name: The new user first name.
+        :param phone: The user's private phone number.
         :param language: The language selected by the user.
         :param email_notification_frequency: The frequency chosen by the user to
             receive email notifications.
@@ -349,6 +351,10 @@ class UserHandler:
             user.save()
 
         profile_fields_to_update = []
+
+        if phone is not None:
+            user.profile.phone = phone.strip()
+            profile_fields_to_update.append("phone")
 
         if language is not None:
             user.profile.language = language

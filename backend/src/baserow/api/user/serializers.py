@@ -24,6 +24,7 @@ from baserow.api.user.validators import (
     language_validation,
     name_validation,
     password_validation,
+    phone_validation,
 )
 from baserow.api.workspaces.invitations.serializers import (
     UserWorkspaceInvitationSerializer,
@@ -68,6 +69,14 @@ class SubjectUserSerializer(serializers.ModelSerializer):
 
 
 class UserSerializer(serializers.ModelSerializer):
+    phone = serializers.CharField(
+        source="profile.phone",
+        required=False,
+        allow_blank=True,
+        max_length=32,
+        validators=[phone_validation],
+        help_text="The user's private phone number.",
+    )
     language = serializers.CharField(
         source="profile.language",
         required=False,
@@ -109,6 +118,7 @@ class UserSerializer(serializers.ModelSerializer):
             "password",
             "is_staff",
             "id",
+            "phone",
             "language",
             "email_notification_frequency",
             "email_verified",
@@ -191,6 +201,14 @@ class AccountSerializer(serializers.Serializer):
     first_name = serializers.CharField(
         min_length=2, max_length=60, required=False, validators=[name_validation]
     )
+    phone = serializers.CharField(
+        source="profile.phone",
+        required=False,
+        allow_blank=True,
+        max_length=32,
+        validators=[phone_validation],
+        help_text="The user's private phone number.",
+    )
     language = serializers.CharField(
         source="profile.language",
         required=False,
@@ -223,6 +241,7 @@ class AccountSerializer(serializers.Serializer):
 
     def validate(self, data):
         profile_fields = [
+            "phone",
             "language",
             "email_notification_frequency",
             "completed_onboarding",

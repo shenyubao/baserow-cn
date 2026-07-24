@@ -20,12 +20,26 @@ from rest_framework_simplejwt.settings import api_settings as jwt_settings
 from rest_framework_simplejwt.tokens import RefreshToken
 
 from baserow.api.user.registries import UserDataType, user_data_registry
+from baserow.api.user.serializers import (
+    PublicUserSerializer,
+    SubjectUserSerializer,
+    UserSerializer,
+)
 from baserow.contrib.database.models import Database, Table
 from baserow.core.handler import CoreHandler
 from baserow.core.models import Workspace, WorkspaceUser
 from baserow.core.user.handler import UserHandler
 
 User = get_user_model()
+
+
+@pytest.mark.django_db
+def test_phone_is_only_exposed_by_private_user_serializer(data_fixture):
+    user = data_fixture.create_user(phone="13800138000")
+
+    assert UserSerializer(user).data["phone"] == "13800138000"
+    assert "phone" not in PublicUserSerializer(user).data
+    assert "phone" not in SubjectUserSerializer(user).data
 
 
 @pytest.mark.django_db
@@ -372,6 +386,26 @@ def test_user_account(data_fixture, api_client):
 
     response = api_client.patch(
         reverse("api:user:account"),
+        {"phone": "  +86 138-0013-8000  "},
+        format="json",
+        HTTP_AUTHORIZATION=f"JWT {token}",
+    )
+    assert response.status_code == HTTP_200_OK
+    assert response.json()["phone"] == "+86 138-0013-8000"
+    user.profile.refresh_from_db()
+    assert user.profile.phone == "+86 138-0013-8000"
+
+    response = api_client.patch(
+        reverse("api:user:account"),
+        {"phone": "not-a-phone"},
+        format="json",
+        HTTP_AUTHORIZATION=f"JWT {token}",
+    )
+    assert response.status_code == HTTP_400_BAD_REQUEST
+    assert response.json()["detail"]["phone"][0]["code"] == "invalid_phone"
+
+    response = api_client.patch(
+        reverse("api:user:account"),
         {},
         format="json",
         HTTP_AUTHORIZATION=f"JWT {token}",
@@ -381,8 +415,9 @@ def test_user_account(data_fixture, api_client):
     assert response_json["error"] == "ERROR_REQUEST_BODY_VALIDATION"
     assert response_json["detail"]["non_field_errors"][0]["code"] == "invalid"
     assert response_json["detail"]["non_field_errors"][0]["error"] == (
-        "At least one of the fields first_name, language, email_notification_frequency,"
-        " completed_onboarding, completed_guided_tours must be provided."
+        "At least one of the fields first_name, phone, language, "
+        "email_notification_frequency, completed_onboarding, "
+        "completed_guided_tours must be provided."
     )
 
     response = api_client.patch(

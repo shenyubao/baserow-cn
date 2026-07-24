@@ -72,6 +72,8 @@
     "licenses": "Licenses"
   },
   "accountForm": {
+    "phoneLabel": "Phone number",
+    "phonePlaceholder": "Enter your phone number",
     "nameLabel": "Your name",
     "languageLabel": "Interface language"
   },

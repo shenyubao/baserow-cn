@@ -8,8 +8,9 @@ DingTalk internal enterprise application and the hosted DingTalk OAuth login pag
 1. Open the DingTalk developer console and create an internal enterprise
    application.
 2. Grant the application permission to read the signed-in user's personal contact
-   information. Baserow only requests the `openid` OAuth scope, but the application
-   must be allowed to call the user contact endpoint.
+   information, including their mobile number. Baserow only requests the `openid`
+   OAuth scope, but the application must be allowed to call the user contact
+   endpoint and read `mobile`.
 3. A user's email address is used as the Baserow account identifier when DingTalk
    returns one. Users without an email address can also sign in.
 
@@ -36,8 +37,11 @@ DingTalk to approve access and are returned to Baserow after authentication.
   user's union ID. This lets subsequent logins resolve to the same Baserow account.
 - Whether an existing account can use multiple authentication providers is
   controlled by `BASEROW_ALLOW_MULTIPLE_SSO_PROVIDERS_FOR_SAME_ACCOUNT`.
-- Baserow does not store DingTalk access tokens, refresh tokens, mobile numbers,
-  union IDs, or avatars.
+- When DingTalk returns a non-empty mobile number, Baserow stores it in the user's
+  private account profile. Later DingTalk logins refresh it; an omitted mobile
+  number does not clear the existing value.
+- Baserow does not store DingTalk access tokens, refresh tokens, union IDs, or
+  avatars.
 
 If DingTalk returns a non-empty but invalid email address, Baserow rejects the
 login. If both the email address and union ID are missing, Baserow also rejects the

@@ -355,6 +355,18 @@ class DingTalkAuthProviderType(OAuth2AuthProviderMixin, AuthProviderType):
     REQUEST_TIMEOUT = 30
     GENERATED_EMAIL_DOMAIN = "dingtalk.invalid"
 
+    def get_or_create_user_and_sign_in(
+        self,
+        auth_provider: DingTalkAuthProviderModel,
+        user_info: UserInfo,
+    ):
+        from baserow.core.user.handler import UserHandler
+
+        user, created = super().get_or_create_user_and_sign_in(auth_provider, user_info)
+        if user_info.phone and user.profile.phone != user_info.phone:
+            UserHandler().update_user(user, phone=user_info.phone)
+        return user, created
+
     def get_email(
         self,
         instance: DingTalkAuthProviderModel,
@@ -475,11 +487,19 @@ class DingTalkAuthProviderType(OAuth2AuthProviderMixin, AuthProviderType):
         else:
             name = name.strip()
 
+        mobile = user_data.get("mobile")
+        phone = (
+            mobile.strip()
+            if isinstance(mobile, str) and 0 < len(mobile.strip()) <= 32
+            else None
+        )
+
         request_data = self.pop_request_data_from_session(session)
         return (
             UserInfo(
                 name=name,
                 email=email,
+                phone=phone,
                 workspace_invitation_token=request_data.get(
                     "workspace_invitation_token"
                 ),

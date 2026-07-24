@@ -28,6 +28,7 @@ from baserow.contrib.automation.nodes.models import (
     CoreRouterActionNode,
     CoreSMTPEmailActionNode,
     CoreStartWorkflowActionNode,
+    DingTalkSendMessageActionNode,
     LocalBaserowAggregateRowsActionNode,
     LocalBaserowCreateRowActionNode,
     LocalBaserowCreateRowsActionNode,
@@ -56,6 +57,9 @@ from baserow.contrib.integrations.core.service_types import (
     CoreRouterServiceType,
     CoreSMTPEmailServiceType,
     CoreStartWorkflowServiceType,
+)
+from baserow.contrib.integrations.dingtalk.service_types import (
+    DingTalkSendMessageServiceType,
 )
 from baserow.contrib.integrations.local_baserow.service_types import (
     LocalBaserowAggregateRowsUserServiceType,
@@ -497,3 +501,10 @@ class SlackWriteMessageActionNodeType(AutomationNodeActionNodeType):
     type = "slack_write_message"
     model_class = SlackWriteMessageActionNode
     service_type = SlackWriteMessageServiceType.type
+
+
+class DingTalkSendMessageActionNodeType(AutomationNodeActionNodeType):
+    display_name = _("Send a DingTalk message")
+    type = "dingtalk_send_message"
+    model_class = DingTalkSendMessageActionNode
+    service_type = DingTalkSendMessageServiceType.type

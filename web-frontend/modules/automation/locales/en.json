@@ -151,7 +151,8 @@
     "periodicTriggerLabel": "Periodic trigger",
     "aiAgent": "AI prompt",
     "slackWriteMessageName": "Send a Slack message",
-    "slackWriteMessageLabel": "Send a message to #{channel}"
+    "slackWriteMessageLabel": "Send a message to #{channel}",
+    "dingtalkSendMessageName": "Send a DingTalk message"
   },
   "workflowNode": {
     "actionDelete": "Delete",

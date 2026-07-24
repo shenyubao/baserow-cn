@@ -9,6 +9,9 @@ class IntegrationsConfig(AppConfig):
         from baserow.contrib.integrations.core.integration_types import (
             SMTPIntegrationType,
         )
+        from baserow.contrib.integrations.dingtalk.integration_types import (
+            DingTalkCustomRobotIntegrationType,
+        )
         from baserow.contrib.integrations.local_baserow.integration_types import (
             LocalBaserowIntegrationType,
         )
@@ -22,6 +25,7 @@ class IntegrationsConfig(AppConfig):
         integration_type_registry.register(SMTPIntegrationType())
         integration_type_registry.register(AIIntegrationType())
         integration_type_registry.register(SlackBotIntegrationType())
+        integration_type_registry.register(DingTalkCustomRobotIntegrationType())
 
         from baserow.contrib.integrations.local_baserow.service_types import (
             LocalBaserowAggregateRowsUserServiceType,
@@ -54,6 +58,12 @@ class IntegrationsConfig(AppConfig):
         )
 
         service_type_registry.register(SlackWriteMessageServiceType())
+
+        from baserow.contrib.integrations.dingtalk.service_types import (
+            DingTalkSendMessageServiceType,
+        )
+
+        service_type_registry.register(DingTalkSendMessageServiceType())
 
         from baserow.contrib.integrations.core.service_types import (
             CoreCSVFileReaderServiceType,

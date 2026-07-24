@@ -110,12 +110,13 @@ def test_update_user(data_fixture):
     user_handler = UserHandler()
     user = data_fixture.create_user(first_name="Initial", language="fr")
 
-    user_handler.update_user(user, first_name="Updated")
+    user_handler.update_user(user, first_name="Updated", phone=" 13800138000 ")
 
     user.refresh_from_db()
     user.profile.refresh_from_db()
     assert user.first_name == "Updated"
     assert user.profile.language == "fr"
+    assert user.profile.phone == "13800138000"
 
     user_handler.update_user(user, language="en")
 

@@ -31,6 +31,8 @@ import {
 import { AIAgentServiceType } from '@baserow/modules/integrations/ai/serviceTypes'
 import { SlackWriteMessageServiceType } from '@baserow/modules/integrations/slack/serviceTypes'
 import { SlackBotIntegrationType } from '@baserow/modules/integrations/slack/integrationTypes'
+import { DingTalkSendMessageServiceType } from '@baserow/modules/integrations/dingtalk/serviceTypes'
+import { DingTalkCustomRobotIntegrationType } from '@baserow/modules/integrations/dingtalk/integrationTypes'
 
 export default defineNuxtPlugin({
   dependsOn: ['core'],
@@ -43,6 +45,10 @@ export default defineNuxtPlugin({
     $registry.register('integration', new SMTPIntegrationType(context))
     $registry.register('integration', new AIIntegrationType(context))
     $registry.register('integration', new SlackBotIntegrationType(context))
+    $registry.register(
+      'integration',
+      new DingTalkCustomRobotIntegrationType(context)
+    )
 
     $registry.register('service', new LocalBaserowGetRowServiceType(context))
     $registry.register('service', new LocalBaserowListRowsServiceType(context))
@@ -81,6 +87,7 @@ export default defineNuxtPlugin({
     $registry.register('service', new AIAgentServiceType(context))
     $registry.register('service', new PeriodicTriggerServiceType(context))
     $registry.register('service', new SlackWriteMessageServiceType(context))
+    $registry.register('service', new DingTalkSendMessageServiceType(context))
     $registry.register(
       'service',
       new LocalBaserowRowsCreatedTriggerServiceType(context)
