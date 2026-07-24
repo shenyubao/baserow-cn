@@ -19,9 +19,14 @@ Compose 中没有 `db` 服务。
 CREATE USER baserow WITH PASSWORD 'CHANGE_ME';
 CREATE DATABASE baserow OWNER baserow ENCODING 'UTF8';
 \c baserow
+GRANT USAGE, CREATE ON SCHEMA public TO baserow;
 -- PostgreSQL 已安装 pgvector 时可启用：
 CREATE EXTENSION IF NOT EXISTS vector;
 ```
+
+如果数据库不是由 Baserow 用户拥有（例如云数据库由管理账号预先建库），必须由
+数据库 owner 或管理角色连接目标数据库后执行上面的 schema 授权，否则首次迁移
+会报 `permission denied for schema public`。
 
 ## 部署
 
@@ -50,7 +55,8 @@ frontend 镜像；发布标签包含开头的 `v`，不能写成 `1.0.0`。生�
 ./baserow.sh stop
 ```
 
-首次启动时 backend 会自动执行数据库迁移。查看日志可直接运行：
+首次启动时 backend 会自动执行数百个数据库迁移，可能需要几分钟；Compose
+为首次迁移保留了 10 分钟健康检查宽限期。查看日志可直接运行：
 
 ```bash
 docker compose --env-file .env logs -f --tail=200
@@ -58,6 +64,26 @@ docker compose --env-file .env logs -f --tail=200
 
 修改 Compose 或 `.env` 后，运行 `./baserow.sh start` 让 Compose 按新配置重建
 有变化的容器；`restart` 只重启现有容器。
+
+## OpenRouter 与 Kuma AI
+
+仅配置 `BASEROW_OPENROUTER_API_KEY` 和 `BASEROW_OPENROUTER_MODELS` 只会启用
+生成式 AI/AI 字段，不会让 Kuma 出现在侧栏。还需要配置 Assistant 模型：
+
+```dotenv
+BASEROW_OPENROUTER_API_KEY=CHANGE_ME
+BASEROW_OPENROUTER_MODELS=deepseek/deepseek-v4-flash
+BASEROW_ENTERPRISE_ASSISTANT_LLM_MODEL=openai:deepseek/deepseek-v4-flash
+BASEROW_ENTERPRISE_ASSISTANT_LLM_TEMPERATURE=0.3
+OPENAI_BASE_URL=https://openrouter.ai/api/v1
+```
+
+Compose 会将 Assistant 模型同时注入 backend 和 frontend，并在 backend 内将
+OpenRouter key 作为 OpenAI-compatible provider 的凭据使用。修改后必须运行
+`./baserow.sh start` 重新创建容器，普通 `restart` 不会应用环境变量变更。
+
+文档知识库搜索是可选能力，另需部署 `baserow/embeddings` 并设置
+`BASEROW_EMBEDDINGS_API_URL`；不配置它不影响 Kuma 基本聊天和操作功能。
 
 ## HTTPS
 

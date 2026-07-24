@@ -32,6 +32,18 @@ x-backend-environment: &backend-environment
   BASEROW_AMOUNT_OF_WORKERS: ${BASEROW_AMOUNT_OF_WORKERS:-}
   BASEROW_EXTRA_ALLOWED_HOSTS: ${BASEROW_EXTRA_ALLOWED_HOSTS:-}
 
+  # Generative AI fields and the Kuma AI assistant through OpenRouter.
+  BASEROW_OPENROUTER_API_KEY: ${BASEROW_OPENROUTER_API_KEY:-}
+  BASEROW_OPENROUTER_MODELS: ${BASEROW_OPENROUTER_MODELS:-}
+  BASEROW_OPENROUTER_ORGANIZATION: ${BASEROW_OPENROUTER_ORGANIZATION:-}
+  BASEROW_ENTERPRISE_ASSISTANT_LLM_MODEL: ${BASEROW_ENTERPRISE_ASSISTANT_LLM_MODEL:-}
+  BASEROW_ENTERPRISE_ASSISTANT_LLM_TEMPERATURE: ${BASEROW_ENTERPRISE_ASSISTANT_LLM_TEMPERATURE:-}
+  # The assistant uses pydantic-ai's OpenAI-compatible provider. Reuse the
+  # OpenRouter key and endpoint without exposing either value to the frontend.
+  OPENAI_API_KEY: ${BASEROW_OPENROUTER_API_KEY:-}
+  OPENAI_BASE_URL: ${OPENAI_BASE_URL:-https://openrouter.ai/api/v1}
+  BASEROW_EMBEDDINGS_API_URL: ${BASEROW_EMBEDDINGS_API_URL:-}
+
   # Baserow treats any non-empty string (including "false") as true for these
   # legacy SMTP flags, so disabled values must remain empty.
   EMAIL_SMTP: ${EMAIL_SMTP:-}
@@ -57,6 +69,18 @@ x-backend-service: &backend-service
     - media:/baserow/media
   networks:
     - baserow
+  # A fresh database has hundreds of migrations. Give the first startup enough time
+  # before Compose marks the backend unhealthy and blocks frontend/Caddy startup.
+  healthcheck:
+    test:
+      [
+        "CMD-SHELL",
+        "/baserow/backend/docker/docker-entrypoint.sh backend-healthcheck",
+      ]
+    start_period: 10m
+    interval: 30s
+    timeout: 10s
+    retries: 5
 
 services:
   caddy:
@@ -98,6 +122,7 @@ services:
       PRIVATE_BACKEND_URL: http://backend:8000
       MEDIA_URL:
       BASEROW_DISABLE_PUBLIC_URL_CHECK: ${BASEROW_DISABLE_PUBLIC_URL_CHECK:-false}
+      BASEROW_ENTERPRISE_ASSISTANT_LLM_MODEL: ${BASEROW_ENTERPRISE_ASSISTANT_LLM_MODEL:-}
     depends_on:
       backend:
         condition: service_healthy
