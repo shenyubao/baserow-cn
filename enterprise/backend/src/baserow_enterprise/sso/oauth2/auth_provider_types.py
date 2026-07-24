@@ -1,6 +1,7 @@
 import json
 import secrets
 import urllib
+import uuid
 from abc import abstractmethod
 from dataclasses import asdict, dataclass
 from typing import Any, Dict, Optional, Tuple, TypedDict
@@ -352,6 +353,34 @@ class DingTalkAuthProviderType(OAuth2AuthProviderMixin, AuthProviderType):
     USER_INFO_URL = "https://api.dingtalk.com/v1.0/contact/users/me"  # nosec B105
     SCOPE = ["openid"]
     REQUEST_TIMEOUT = 30
+    GENERATED_EMAIL_DOMAIN = "dingtalk.invalid"
+
+    def get_email(
+        self,
+        instance: DingTalkAuthProviderModel,
+        user_data: Dict[str, Any],
+    ) -> str:
+        email = user_data.get("email")
+        if isinstance(email, str):
+            email = email.strip()
+            if email:
+                try:
+                    validate_email(email)
+                except ValidationError as exc:
+                    raise AuthProviderEmailMissing() from exc
+                return email
+
+        union_id = user_data.get("unionId")
+        if not isinstance(union_id, str) or not union_id.strip():
+            raise AuthFlowError(
+                "DingTalk did not return an email address or a union ID."
+            )
+
+        generated_id = uuid.uuid5(
+            uuid.NAMESPACE_URL,
+            f"dingtalk:{instance.id}:{union_id.strip()}",
+        )
+        return f"{generated_id.hex}@{self.GENERATED_EMAIL_DOMAIN}"
 
     def get_authorization_url(
         self,
@@ -438,15 +467,7 @@ class DingTalkAuthProviderType(OAuth2AuthProviderMixin, AuthProviderType):
     ) -> Tuple[UserInfo, str]:
         _, user_data = self.get_oauth_token_and_response(instance, code, session)
 
-        email = user_data.get("email")
-        if not isinstance(email, str):
-            raise AuthProviderEmailMissing()
-
-        email = email.strip()
-        try:
-            validate_email(email)
-        except ValidationError as exc:
-            raise AuthProviderEmailMissing() from exc
+        email = self.get_email(instance, user_data)
 
         name = user_data.get("nick")
         if not isinstance(name, str) or not name.strip():

@@ -4,6 +4,7 @@ from urllib.parse import parse_qsl, urlparse
 
 from django.conf import settings
 from django.contrib.sessions.backends.base import SessionBase
+from django.core.validators import validate_email
 from django.test.utils import override_settings
 
 import jwt
@@ -342,10 +343,10 @@ def test_dingtalk_get_user_info(enterprise_data_fixture):
     assert original == "templates"
 
 
-@pytest.mark.parametrize("email", [None, "", "not-an-email"])
+@pytest.mark.parametrize("email", [None, "", "  ", 123])
 @pytest.mark.django_db
 @responses.activate
-def test_dingtalk_rejects_missing_or_invalid_email(email, enterprise_data_fixture):
+def test_dingtalk_generates_email_when_missing(email, enterprise_data_fixture):
     provider = enterprise_data_fixture.create_oauth_provider(type="dingtalk")
     provider_type = auth_provider_type_registry.get_by_model(provider)
     responses.add(
@@ -357,12 +358,64 @@ def test_dingtalk_rejects_missing_or_invalid_email(email, enterprise_data_fixtur
     responses.add(
         responses.GET,
         provider_type.USER_INFO_URL,
-        json={"nick": "Test User", "email": email},
+        json={"nick": "Test User", "email": email, "unionId": "union-id"},
+        status=200,
+    )
+
+    user_info, _ = provider_type.get_user_info(provider, "auth-code", SessionBase())
+
+    validate_email(user_info.email)
+    assert user_info.email.endswith("@dingtalk.invalid")
+    assert user_info.name == "Test User"
+
+
+@pytest.mark.django_db
+def test_dingtalk_generated_email_is_stable_and_unique(enterprise_data_fixture):
+    provider = enterprise_data_fixture.create_oauth_provider(type="dingtalk")
+    another_provider = enterprise_data_fixture.create_oauth_provider(type="dingtalk")
+    provider_type = auth_provider_type_registry.get_by_model(provider)
+
+    email = provider_type.get_email(provider, {"unionId": "union-id"})
+
+    assert provider_type.get_email(provider, {"unionId": "union-id"}) == email
+    assert provider_type.get_email(provider, {"unionId": "another-union-id"}) != email
+    assert provider_type.get_email(another_provider, {"unionId": "union-id"}) != email
+
+
+@pytest.mark.django_db
+@responses.activate
+def test_dingtalk_rejects_invalid_email(enterprise_data_fixture):
+    provider = enterprise_data_fixture.create_oauth_provider(type="dingtalk")
+    provider_type = auth_provider_type_registry.get_by_model(provider)
+    responses.add(
+        responses.POST,
+        provider_type.ACCESS_TOKEN_URL,
+        json={"accessToken": "user-access-token"},
+        status=200,
+    )
+    responses.add(
+        responses.GET,
+        provider_type.USER_INFO_URL,
+        json={
+            "nick": "Test User",
+            "email": "not-an-email",
+            "unionId": "union-id",
+        },
         status=200,
     )
 
     with pytest.raises(AuthProviderEmailMissing):
         provider_type.get_user_info(provider, "auth-code", SessionBase())
+
+
+@pytest.mark.parametrize("union_id", [None, "", "  ", 123])
+@pytest.mark.django_db
+def test_dingtalk_rejects_missing_email_and_union_id(union_id, enterprise_data_fixture):
+    provider = enterprise_data_fixture.create_oauth_provider(type="dingtalk")
+    provider_type = auth_provider_type_registry.get_by_model(provider)
+
+    with pytest.raises(AuthFlowError):
+        provider_type.get_email(provider, {"email": None, "unionId": union_id})
 
 
 @pytest.mark.parametrize(
