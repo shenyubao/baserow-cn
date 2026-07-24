@@ -1,11 +1,15 @@
 import json
+import secrets
 import urllib
+import uuid
 from abc import abstractmethod
 from dataclasses import asdict, dataclass
 from typing import Any, Dict, Optional, Tuple, TypedDict
 
 from django.conf import settings
 from django.contrib.sessions.backends.base import SessionBase
+from django.core.exceptions import ValidationError
+from django.core.validators import validate_email
 from django.urls import include, path, reverse
 
 import jwt
@@ -21,7 +25,11 @@ from baserow.core.auth_provider.models import AuthProviderModel
 from baserow.core.auth_provider.types import UserInfo
 from baserow.core.cache import global_cache
 from baserow_enterprise.api.sso.oauth2.errors import ERROR_INVALID_PROVIDER_URL
-from baserow_enterprise.sso.exceptions import AuthFlowError, InvalidProviderUrl
+from baserow_enterprise.sso.exceptions import (
+    AuthFlowError,
+    AuthProviderEmailMissing,
+    InvalidProviderUrl,
+)
 from baserow_enterprise.sso.utils import (
     enforce_sso_ssrf_protection,
     get_sso_request_function,
@@ -29,6 +37,7 @@ from baserow_enterprise.sso.utils import (
 )
 
 from .models import (
+    DingTalkAuthProviderModel,
     FacebookAuthProviderModel,
     GitHubAuthProviderModel,
     GitLabAuthProviderModel,
@@ -90,6 +99,17 @@ class BaseOAuth2AuthProviderMixin:
         except (KeyError, json.JSONDecodeError):
             pass
         return {}
+
+    def get_code_from_callback(
+        self, query_params: Dict[str, Any], session: SessionBase
+    ) -> Optional[str]:
+        """
+        Extracts the authorization code from the provider callback.
+
+        Providers with a non-standard callback parameter can override this method.
+        """
+
+        return query_params.get("code")
 
     def get_authorization_url(
         self,
@@ -316,6 +336,157 @@ class GoogleAuthProviderType(OAuth2AuthProviderMixin, AuthProviderType):
 
     ACCESS_TOKEN_URL = "https://www.googleapis.com/oauth2/v4/token"  # nosec B105
     USER_INFO_URL = "https://www.googleapis.com/oauth2/v1/userinfo"  # nosec B105
+
+
+class DingTalkAuthProviderType(OAuth2AuthProviderMixin, AuthProviderType):
+    """
+    Allows users from a DingTalk internal enterprise application to sign in.
+    """
+
+    type = "dingtalk"
+    model_class = DingTalkAuthProviderModel
+    allowed_fields = ["name", "client_id", "secret"]
+    serializer_field_names = ["name", "client_id", "secret"]
+
+    AUTHORIZATION_URL = "https://login.dingtalk.com/oauth2/auth"
+    ACCESS_TOKEN_URL = "https://api.dingtalk.com/v1.0/oauth2/userAccessToken"  # nosec B105
+    USER_INFO_URL = "https://api.dingtalk.com/v1.0/contact/users/me"  # nosec B105
+    SCOPE = ["openid"]
+    REQUEST_TIMEOUT = 30
+    GENERATED_EMAIL_DOMAIN = "dingtalk.invalid"
+
+    def get_email(
+        self,
+        instance: DingTalkAuthProviderModel,
+        user_data: Dict[str, Any],
+    ) -> str:
+        email = user_data.get("email")
+        if isinstance(email, str):
+            email = email.strip()
+            if email:
+                try:
+                    validate_email(email)
+                except ValidationError as exc:
+                    raise AuthProviderEmailMissing() from exc
+                return email
+
+        union_id = user_data.get("unionId")
+        if not isinstance(union_id, str) or not union_id.strip():
+            raise AuthFlowError(
+                "DingTalk did not return an email address or a union ID."
+            )
+
+        generated_id = uuid.uuid5(
+            uuid.NAMESPACE_URL,
+            f"dingtalk:{instance.id}:{union_id.strip()}",
+        )
+        return f"{generated_id.hex}@{self.GENERATED_EMAIL_DOMAIN}"
+
+    def get_authorization_url(
+        self,
+        instance: DingTalkAuthProviderModel,
+        session: SessionBase,
+        query_params: Dict[str, Any],
+    ) -> str:
+        oauth = self.get_oauth_session(instance, session)
+        authorization_url, state = oauth.authorization_url(
+            self.AUTHORIZATION_URL, prompt="consent"
+        )
+        session["oauth_state"] = state
+        self.push_request_data_to_session(session, query_params)
+        return authorization_url
+
+    def get_code_from_callback(
+        self, query_params: Dict[str, Any], session: SessionBase
+    ) -> str:
+        expected_state = session.pop("oauth_state", None)
+        returned_state = query_params.get("state")
+        code = query_params.get("authCode")
+
+        if query_params.get("error"):
+            raise AuthFlowError("DingTalk authorization was rejected.")
+
+        if (
+            not code
+            or not expected_state
+            or not returned_state
+            or not secrets.compare_digest(str(expected_state), str(returned_state))
+        ):
+            raise AuthFlowError("Invalid DingTalk OAuth callback.")
+
+        return code
+
+    def get_oauth_token_and_response(
+        self,
+        instance: DingTalkAuthProviderModel,
+        code: str,
+        session: SessionBase,
+    ) -> Tuple[Dict[str, Any], Dict[str, Any]]:
+        try:
+            token_response = requests.post(
+                self.ACCESS_TOKEN_URL,
+                json={
+                    "clientId": instance.client_id,
+                    "clientSecret": instance.secret,
+                    "code": code,
+                    "grantType": "authorization_code",
+                },
+                timeout=self.REQUEST_TIMEOUT,
+            )
+            token_response.raise_for_status()
+            token_data = token_response.json()
+            if not isinstance(token_data, dict):
+                raise AuthFlowError("Invalid DingTalk token response.")
+
+            access_token = token_data.get("accessToken")
+            if not access_token:
+                raise AuthFlowError("DingTalk access token is missing.")
+
+            user_response = requests.get(
+                self.USER_INFO_URL,
+                headers={"x-acs-dingtalk-access-token": access_token},
+                timeout=self.REQUEST_TIMEOUT,
+            )
+            user_response.raise_for_status()
+            user_data = user_response.json()
+            if not isinstance(user_data, dict):
+                raise AuthFlowError("Invalid DingTalk user information response.")
+
+            return token_data, user_data
+        except AuthFlowError:
+            raise
+        except (requests.RequestException, ValueError, TypeError) as exc:
+            logger.exception("DingTalk OAuth request failed.")
+            raise AuthFlowError("DingTalk OAuth request failed.") from exc
+
+    def get_user_info(
+        self,
+        instance: DingTalkAuthProviderModel,
+        code: str,
+        session: SessionBase,
+    ) -> Tuple[UserInfo, str]:
+        _, user_data = self.get_oauth_token_and_response(instance, code, session)
+
+        email = self.get_email(instance, user_data)
+
+        name = user_data.get("nick")
+        if not isinstance(name, str) or not name.strip():
+            name = email
+        else:
+            name = name.strip()
+
+        request_data = self.pop_request_data_from_session(session)
+        return (
+            UserInfo(
+                name=name,
+                email=email,
+                workspace_invitation_token=request_data.get(
+                    "workspace_invitation_token"
+                ),
+                language=request_data.get("language"),
+            ),
+            request_data.get("original", ""),
+        )
 
 
 class GitHubAuthProviderType(OAuth2AuthProviderMixin, AuthProviderType):

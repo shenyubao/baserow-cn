@@ -4,10 +4,12 @@ from urllib.parse import parse_qsl, urlparse
 
 from django.conf import settings
 from django.contrib.sessions.backends.base import SessionBase
+from django.core.validators import validate_email
 from django.test.utils import override_settings
 
 import jwt
 import pytest
+import requests
 import responses
 from cryptography.hazmat.backends import default_backend
 from cryptography.hazmat.primitives import serialization
@@ -16,8 +18,13 @@ from cryptography.hazmat.primitives.asymmetric import rsa
 import advocate
 from advocate.exceptions import UnacceptableAddressException
 from baserow.core.registries import auth_provider_type_registry
-from baserow_enterprise.sso.exceptions import AuthFlowError, InvalidProviderUrl
+from baserow_enterprise.sso.exceptions import (
+    AuthFlowError,
+    AuthProviderEmailMissing,
+    InvalidProviderUrl,
+)
 from baserow_enterprise.sso.oauth2.auth_provider_types import (
+    DingTalkAuthProviderType,
     OAuth2AuthProviderMixin,
     OpenIdConnectAuthProviderType,
     WellKnownUrls,
@@ -94,6 +101,7 @@ def pem_to_jwk(public_pem: str, kid: str = "my-key-id") -> dict:
     "provider_type,extra_params",
     [
         ("google", {}),
+        ("dingtalk", {}),
         ("facebook", {}),
         ("github", {}),
         ("gitlab", {"base_url": "https://gitlab.com"}),
@@ -113,7 +121,7 @@ def test_get_login_options(
         name="provider1",
         **extra_params,
     )
-    provider2 = enterprise_data_fixture.create_oauth_provider(
+    enterprise_data_fixture.create_oauth_provider(
         type=provider_type,
         client_id="g_client_id",
         secret="g_secret",
@@ -145,6 +153,7 @@ def test_get_login_options(
     "provider_type,extra_params",
     [
         ("google", {}),
+        ("dingtalk", {}),
         ("facebook", {}),
         ("github", {}),
         ("gitlab", {"base_url": "https://gitlab.com"}),
@@ -182,6 +191,320 @@ def test_get_authorization_url(provider_type, extra_params, enterprise_data_fixt
     assert params["state"] == session["oauth_state"]
     stored_query_params = json.loads(session["oauth_request_data"])
     assert stored_query_params["query_param"] == "param_value"
+
+
+@pytest.mark.django_db
+def test_dingtalk_get_authorization_url(enterprise_data_fixture):
+    provider = enterprise_data_fixture.create_oauth_provider(
+        type="dingtalk",
+        client_id="ding-app-key",
+        secret="app-secret",
+        name="DingTalk",
+    )
+    provider_type = auth_provider_type_registry.get_by_model(provider)
+    session = SessionBase()
+
+    auth_url = provider_type.get_authorization_url(
+        provider, session, {"original": "dashboard"}
+    )
+
+    parsed_url = urlparse(auth_url)
+    params = dict(parse_qsl(parsed_url.query))
+    assert parsed_url.scheme == "https"
+    assert parsed_url.netloc == "login.dingtalk.com"
+    assert parsed_url.path == "/oauth2/auth"
+    assert params["client_id"] == "ding-app-key"
+    assert params["scope"] == "openid"
+    assert params["prompt"] == "consent"
+    assert params["state"] == session["oauth_state"]
+
+
+@pytest.mark.parametrize(
+    "query_params,session_state",
+    [
+        ({"authCode": "code"}, None),
+        ({"authCode": "code", "state": "wrong"}, "expected"),
+        ({"state": "expected"}, "expected"),
+        ({"error": "access_denied", "state": "expected"}, "expected"),
+    ],
+)
+def test_dingtalk_rejects_invalid_callback(query_params, session_state):
+    provider_type = DingTalkAuthProviderType()
+    session = SessionBase()
+    if session_state is not None:
+        session["oauth_state"] = session_state
+
+    with pytest.raises(AuthFlowError):
+        provider_type.get_code_from_callback(query_params, session)
+
+
+def test_dingtalk_extracts_auth_code_and_consumes_state():
+    provider_type = DingTalkAuthProviderType()
+    session = SessionBase()
+    session["oauth_state"] = "expected"
+
+    code = provider_type.get_code_from_callback(
+        {"authCode": "auth-code", "state": "expected"}, session
+    )
+
+    assert code == "auth-code"
+    assert "oauth_state" not in session
+
+
+@pytest.mark.django_db
+@responses.activate
+def test_dingtalk_get_oauth_token_and_response(enterprise_data_fixture):
+    provider = enterprise_data_fixture.create_oauth_provider(
+        type="dingtalk",
+        client_id="ding-app-key",
+        secret="app-secret",
+        name="DingTalk",
+    )
+    provider_type = auth_provider_type_registry.get_by_model(provider)
+    token_data = {
+        "accessToken": "user-access-token",
+        "refreshToken": "refresh-token",
+        "expireIn": 7200,
+    }
+    user_data = {
+        "nick": "Test User",
+        "email": "testuser@example.com",
+        "unionId": "union-id",
+    }
+    responses.add(
+        responses.POST,
+        provider_type.ACCESS_TOKEN_URL,
+        json=token_data,
+        status=200,
+    )
+    responses.add(
+        responses.GET,
+        provider_type.USER_INFO_URL,
+        json=user_data,
+        status=200,
+    )
+
+    token, user = provider_type.get_oauth_token_and_response(
+        provider, "auth-code", SessionBase()
+    )
+
+    assert token == token_data
+    assert user == user_data
+    assert json.loads(responses.calls[0].request.body) == {
+        "clientId": "ding-app-key",
+        "clientSecret": "app-secret",
+        "code": "auth-code",
+        "grantType": "authorization_code",
+    }
+    assert (
+        responses.calls[1].request.headers["x-acs-dingtalk-access-token"]
+        == "user-access-token"
+    )
+
+
+@pytest.mark.django_db
+@responses.activate
+def test_dingtalk_get_user_info(enterprise_data_fixture):
+    provider = enterprise_data_fixture.create_oauth_provider(
+        type="dingtalk",
+        client_id="ding-app-key",
+        secret="app-secret",
+        name="DingTalk",
+    )
+    provider_type = auth_provider_type_registry.get_by_model(provider)
+    session = SessionBase()
+    provider_type.push_request_data_to_session(
+        session,
+        {
+            "workspace_invitation_token": "invitation-token",
+            "language": "zh-hans",
+            "original": "templates",
+        },
+    )
+    responses.add(
+        responses.POST,
+        provider_type.ACCESS_TOKEN_URL,
+        json={"accessToken": "user-access-token"},
+        status=200,
+    )
+    responses.add(
+        responses.GET,
+        provider_type.USER_INFO_URL,
+        json={"nick": " Test User ", "email": " testuser@example.com "},
+        status=200,
+    )
+
+    user_info, original = provider_type.get_user_info(provider, "auth-code", session)
+
+    assert user_info.email == "testuser@example.com"
+    assert user_info.name == "Test User"
+    assert user_info.workspace_invitation_token == "invitation-token"
+    assert user_info.language == "zh-hans"
+    assert original == "templates"
+
+
+@pytest.mark.parametrize("email", [None, "", "  ", 123])
+@pytest.mark.django_db
+@responses.activate
+def test_dingtalk_generates_email_when_missing(email, enterprise_data_fixture):
+    provider = enterprise_data_fixture.create_oauth_provider(type="dingtalk")
+    provider_type = auth_provider_type_registry.get_by_model(provider)
+    responses.add(
+        responses.POST,
+        provider_type.ACCESS_TOKEN_URL,
+        json={"accessToken": "user-access-token"},
+        status=200,
+    )
+    responses.add(
+        responses.GET,
+        provider_type.USER_INFO_URL,
+        json={"nick": "Test User", "email": email, "unionId": "union-id"},
+        status=200,
+    )
+
+    user_info, _ = provider_type.get_user_info(provider, "auth-code", SessionBase())
+
+    validate_email(user_info.email)
+    assert user_info.email.endswith("@dingtalk.invalid")
+    assert user_info.name == "Test User"
+
+
+@pytest.mark.django_db
+def test_dingtalk_generated_email_is_stable_and_unique(enterprise_data_fixture):
+    provider = enterprise_data_fixture.create_oauth_provider(type="dingtalk")
+    another_provider = enterprise_data_fixture.create_oauth_provider(type="dingtalk")
+    provider_type = auth_provider_type_registry.get_by_model(provider)
+
+    email = provider_type.get_email(provider, {"unionId": "union-id"})
+
+    assert provider_type.get_email(provider, {"unionId": "union-id"}) == email
+    assert provider_type.get_email(provider, {"unionId": "another-union-id"}) != email
+    assert provider_type.get_email(another_provider, {"unionId": "union-id"}) != email
+
+
+@pytest.mark.django_db
+@responses.activate
+def test_dingtalk_rejects_invalid_email(enterprise_data_fixture):
+    provider = enterprise_data_fixture.create_oauth_provider(type="dingtalk")
+    provider_type = auth_provider_type_registry.get_by_model(provider)
+    responses.add(
+        responses.POST,
+        provider_type.ACCESS_TOKEN_URL,
+        json={"accessToken": "user-access-token"},
+        status=200,
+    )
+    responses.add(
+        responses.GET,
+        provider_type.USER_INFO_URL,
+        json={
+            "nick": "Test User",
+            "email": "not-an-email",
+            "unionId": "union-id",
+        },
+        status=200,
+    )
+
+    with pytest.raises(AuthProviderEmailMissing):
+        provider_type.get_user_info(provider, "auth-code", SessionBase())
+
+
+@pytest.mark.parametrize("union_id", [None, "", "  ", 123])
+@pytest.mark.django_db
+def test_dingtalk_rejects_missing_email_and_union_id(union_id, enterprise_data_fixture):
+    provider = enterprise_data_fixture.create_oauth_provider(type="dingtalk")
+    provider_type = auth_provider_type_registry.get_by_model(provider)
+
+    with pytest.raises(AuthFlowError):
+        provider_type.get_email(provider, {"email": None, "unionId": union_id})
+
+
+@pytest.mark.parametrize(
+    "token_response,status,exception",
+    [
+        ({}, 200, None),
+        ([], 200, None),
+        ({"errorCode": "invalidParameter"}, 400, None),
+        (None, 200, requests.Timeout()),
+    ],
+)
+@pytest.mark.django_db
+@responses.activate
+def test_dingtalk_rejects_token_failures(
+    token_response, status, exception, enterprise_data_fixture
+):
+    provider = enterprise_data_fixture.create_oauth_provider(type="dingtalk")
+    provider_type = auth_provider_type_registry.get_by_model(provider)
+    if exception is not None:
+        responses.add(
+            responses.POST,
+            provider_type.ACCESS_TOKEN_URL,
+            body=exception,
+        )
+    else:
+        responses.add(
+            responses.POST,
+            provider_type.ACCESS_TOKEN_URL,
+            json=token_response,
+            status=status,
+        )
+
+    with pytest.raises(AuthFlowError):
+        provider_type.get_oauth_token_and_response(provider, "auth-code", SessionBase())
+
+
+@pytest.mark.django_db
+@responses.activate
+def test_dingtalk_rejects_invalid_token_json(enterprise_data_fixture):
+    provider = enterprise_data_fixture.create_oauth_provider(type="dingtalk")
+    provider_type = auth_provider_type_registry.get_by_model(provider)
+    responses.add(
+        responses.POST,
+        provider_type.ACCESS_TOKEN_URL,
+        body="{",
+        status=200,
+        content_type="application/json",
+    )
+
+    with pytest.raises(AuthFlowError):
+        provider_type.get_oauth_token_and_response(provider, "auth-code", SessionBase())
+
+
+@pytest.mark.parametrize(
+    "user_response,status,exception",
+    [
+        ({"errorCode": "forbidden"}, 403, None),
+        (None, 200, requests.Timeout()),
+    ],
+)
+@pytest.mark.django_db
+@responses.activate
+def test_dingtalk_rejects_user_info_failures(
+    user_response, status, exception, enterprise_data_fixture
+):
+    provider = enterprise_data_fixture.create_oauth_provider(type="dingtalk")
+    provider_type = auth_provider_type_registry.get_by_model(provider)
+    responses.add(
+        responses.POST,
+        provider_type.ACCESS_TOKEN_URL,
+        json={"accessToken": "user-access-token"},
+        status=200,
+    )
+    if exception is not None:
+        responses.add(
+            responses.GET,
+            provider_type.USER_INFO_URL,
+            body=exception,
+        )
+    else:
+        responses.add(
+            responses.GET,
+            provider_type.USER_INFO_URL,
+            json=user_response,
+            status=status,
+        )
+
+    with pytest.raises(AuthFlowError):
+        provider_type.get_oauth_token_and_response(provider, "auth-code", SessionBase())
 
 
 @pytest.mark.parametrize(
@@ -516,6 +839,7 @@ def test_get_oauth_token_private_address_blocked(enterprise_data_fixture):
     "provider_type,extra_params,guarded",
     [
         ("google", {}, False),
+        ("dingtalk", {}, False),
         ("facebook", {}, False),
         ("github", {}, False),
         ("gitlab", {"base_url": "https://gitlab.com"}, True),

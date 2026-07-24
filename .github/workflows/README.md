@@ -8,9 +8,15 @@ The workflow builds the backend, web frontend, and all-in-one images on native
 AMD64 and ARM64 GitHub-hosted runners. It stores temporary architecture-specific
 images in GHCR, then publishes multi-platform manifests to Docker Hub.
 
-It runs when a Git tag is pushed and can also be started manually from the Actions
-tab with an explicit image tag. Tag-triggered runs publish the Git tag and update
-`latest`.
+It runs for every push to `develop`, when a Git tag is pushed, and can also be
+started manually from the Actions tab with an explicit image tag. A `develop`
+push publishes both `develop` and `latest`; tag-triggered runs publish the Git tag
+and update `latest`. If another `develop` commit is pushed while an older image
+build is still running, the older run is cancelled so it cannot overwrite
+`latest` after the newer run.
+
+The main `ci.yml` workflow runs on pushes to every branch, so feature branch
+commits are tested without publishing them as Docker Hub release images.
 
 Configure these repository settings under **Settings → Secrets and variables →
 Actions**:

@@ -17,6 +17,23 @@ class GoogleAuthProviderModel(AuthProviderModel):
     )
 
 
+class DingTalkAuthProviderModel(AuthProviderModel):
+    name = models.CharField(
+        max_length=255,
+        db_default="",
+    )
+    client_id = models.CharField(
+        max_length=191,
+        db_default="",
+        help_text="DingTalk AppKey",
+    )
+    secret = models.CharField(
+        max_length=191,
+        db_default="",
+        help_text="DingTalk AppSecret",
+    )
+
+
 class FacebookAuthProviderModel(AuthProviderModel):
     name = models.CharField(
         max_length=255,

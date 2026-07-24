@@ -50,6 +50,31 @@ def _fixture_teardown(self):
 TransactionTestCase._fixture_teardown = _fixture_teardown
 
 
+@pytest.fixture(autouse=True)
+def use_license_enforcing_plugin_for_upstream_tests():
+    """
+    Keep core tests isolated from the distribution's always-enabled license policy.
+
+    The core suite asserts the upstream permission and feature-gating behavior. The
+    always-enabled production policy has dedicated tests in the premium test suite.
+    """
+
+    from baserow.core.registries import plugin_registry
+    from baserow_premium.license.plugin import LicensePlugin
+    from baserow_premium.plugins import PremiumPlugin
+
+    class PremiumPluginWithLicensePlugin(PremiumPlugin):
+        def get_license_plugin(self, cache_queries: bool = False) -> LicensePlugin:
+            return LicensePlugin(cache_queries)
+
+    before = plugin_registry.registry.copy()
+    plugin_registry.registry[PremiumPlugin.type] = PremiumPluginWithLicensePlugin()
+    try:
+        yield
+    finally:
+        plugin_registry.registry = before
+
+
 @pytest.fixture()
 def test_data_dir() -> Path:
     """

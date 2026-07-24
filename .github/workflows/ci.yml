@@ -3,8 +3,7 @@ name: CI Pipeline
 on:
   push:
     branches:
-      - develop
-      - master
+      - "**"
   pull_request:
   workflow_dispatch:
     inputs:
@@ -207,6 +206,9 @@ jobs:
   detect-changes:
     name: Detect Changed Files
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
     outputs:
       backend: ${{ steps.filter.outputs.backend }}
       frontend: ${{ steps.filter.outputs.frontend }}
@@ -674,6 +676,7 @@ jobs:
       pull-requests: write
     env:
       PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: 1
+      BASEROW_FRONTEND_COOKIE_PREFIX: baserow_e2e_
     strategy:
       fail-fast: false
       matrix:
@@ -813,6 +816,7 @@ jobs:
             -e PUBLIC_BACKEND_URL=http://localhost:8000 \
             -e PUBLIC_WEB_FRONTEND_URL=http://localhost:3000 \
             -e PRIVATE_BACKEND_URL=http://backend:8000 \
+            -e BASEROW_FRONTEND_COOKIE_PREFIX \
             -e FEATURE_FLAGS="*" \
             -p 3000:3000 \
             ${{ needs.build-frontend.outputs.image }} nuxt-prod &
@@ -825,6 +829,7 @@ jobs:
         run: |
           cd e2e-tests
           yarn install
+          npx playwright install ffmpeg
 
       - name: Verify Google Chrome
         run: google-chrome --version

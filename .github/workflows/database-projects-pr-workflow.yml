@@ -27,7 +27,7 @@ on:
 
 jobs:
   update-status:
-    if: github.actor != 'dependabot[bot]'
+    if: github.repository == 'baserow/baserow' && github.actor != 'dependabot[bot]'
     runs-on: ubuntu-latest
     steps:
       - name: Update PR Project Status

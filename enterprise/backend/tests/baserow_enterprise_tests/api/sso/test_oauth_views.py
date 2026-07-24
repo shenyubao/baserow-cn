@@ -20,6 +20,14 @@ GET_USER_INFO = (
     "baserow_enterprise.sso.oauth2.auth_provider_types."
     "GoogleAuthProviderType.get_user_info"
 )
+DINGTALK_GET_USER_INFO = (
+    "baserow_enterprise.sso.oauth2.auth_provider_types."
+    "DingTalkAuthProviderType.get_user_info"
+)
+DINGTALK_GET_TOKEN_AND_RESPONSE = (
+    "baserow_enterprise.sso.oauth2.auth_provider_types."
+    "DingTalkAuthProviderType.get_oauth_token_and_response"
+)
 
 
 @pytest.fixture(autouse=True)
@@ -182,6 +190,91 @@ def test_oauth2_callback_signup_success(api_client, enterprise_data_fixture):
         user = get_user_from_token(params["token"], token_class=RefreshToken)
         assert user.email == "testuser@example.com"
         assert user.first_name == "Test User"
+
+
+@pytest.mark.django_db
+@override_settings(DEBUG=True)
+def test_dingtalk_callback_signup_success(api_client, enterprise_data_fixture):
+    enterprise_data_fixture.enable_enterprise()
+    provider = enterprise_data_fixture.create_oauth_provider(
+        type="dingtalk",
+        client_id="ding-app-key",
+        secret="app-secret",
+    )
+
+    with patch(
+        DINGTALK_GET_USER_INFO,
+        create_get_user_info_stub(provider),
+    ):
+        session = api_client.session
+        session["oauth_state"] = "generated-oauth-state"
+        session["oauth_request_data"] = json.dumps({"original": "templates"})
+        session.save()
+        api_client.cookies[settings.SESSION_COOKIE_NAME] = session.session_key
+
+        response = api_client.get(
+            reverse(
+                "api:enterprise_sso_oauth2:callback",
+                kwargs={"provider_id": provider.id},
+            )
+            + "?authCode=validcode&state=generated-oauth-state",
+            format="json",
+        )
+
+    assert response.status_code == HTTP_302_FOUND
+    assert response.headers["Location"].startswith(
+        f"{settings.PUBLIC_WEB_FRONTEND_URL}/templates?token="
+    )
+    parsed_url = urlparse(response.headers["Location"])
+    params = dict(parse_qsl(parsed_url.query))
+    user = get_user_from_token(params["token"], token_class=RefreshToken)
+    assert user.email == "testuser@example.com"
+    assert user.first_name == "Test User"
+    assert provider.users.filter(id=user.id).exists()
+
+
+@pytest.mark.django_db
+@override_settings(DEBUG=True)
+def test_dingtalk_callback_missing_email_reuses_generated_account(
+    api_client, enterprise_data_fixture
+):
+    enterprise_data_fixture.enable_enterprise()
+    provider = enterprise_data_fixture.create_oauth_provider(type="dingtalk")
+    generated_emails = []
+
+    with patch(
+        DINGTALK_GET_TOKEN_AND_RESPONSE,
+        return_value=(
+            {"accessToken": "user-access-token"},
+            {"nick": "Test User", "unionId": "union-id"},
+        ),
+    ):
+        for attempt in range(2):
+            state = f"generated-oauth-state-{attempt}"
+            session = api_client.session
+            session["oauth_state"] = state
+            session["oauth_request_data"] = json.dumps({})
+            session.save()
+            api_client.cookies[settings.SESSION_COOKIE_NAME] = session.session_key
+
+            response = api_client.get(
+                reverse(
+                    "api:enterprise_sso_oauth2:callback",
+                    kwargs={"provider_id": provider.id},
+                )
+                + f"?authCode=validcode&state={state}",
+                format="json",
+            )
+
+            assert response.status_code == HTTP_302_FOUND
+            parsed_url = urlparse(response.headers["Location"])
+            params = dict(parse_qsl(parsed_url.query))
+            user = get_user_from_token(params["token"], token_class=RefreshToken)
+            generated_emails.append(user.email)
+
+    assert generated_emails[0] == generated_emails[1]
+    assert generated_emails[0].endswith("@dingtalk.invalid")
+    assert provider.users.count() == 1
 
 
 @pytest.mark.django_db
