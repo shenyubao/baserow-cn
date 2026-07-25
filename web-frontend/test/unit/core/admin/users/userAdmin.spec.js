@@ -27,6 +27,7 @@ describe('User Admin Component Tests', () => {
       id: 1,
       username: 'user@baserow.io',
       name: 'user name',
+      phone: '+8613800138000',
       workspaces: [
         {
           id: 4,
@@ -49,10 +50,11 @@ describe('User Admin Component Tests', () => {
     expect(userAdmin.html()).toMatchSnapshot()
 
     const cells = ui.findCells()
-    expect(cells.length).toBe(8)
+    expect(cells.length).toBe(9)
     const {
       usernameCell,
       nameCell,
+      phoneCell,
       workspacesCell,
       lastLoginCell,
       signedUpCell,
@@ -67,6 +69,9 @@ describe('User Admin Component Tests', () => {
 
     // First name matches
     expect(nameCell.text()).toBe(userSetup.name)
+
+    // Phone number matches
+    expect(phoneCell.text()).toBe(userSetup.phone)
 
     // Has two workspaces
     const workspaces = ui.getWorkspaces(workspacesCell)
@@ -196,7 +201,7 @@ describe('User Admin Component Tests', () => {
     await flushPromises()
 
     const cells = ui.findCells()
-    expect(cells.length).toBe(8)
+    expect(cells.length).toBe(9)
     const { usernameCell, workspacesCell } = ui.getRow(cells, 0)
 
     expect(usernameCell.text()).toContain(user.username)
@@ -553,7 +558,7 @@ describe('User Admin Component Tests', () => {
     const userAdmin = await testApp.mount(UsersAdminTable, {})
     const ui = new UserAdminUserHelpers(userAdmin)
 
-    const cells = ui.findCells(16)
+    const cells = ui.findCells(18)
     const { usernameCell: firstUsernameCell } = ui.getRow(cells, 0)
     expect(firstUsernameCell.text()).toContain('firstUser@example.com')
     const { usernameCell: secondUsernameCell } = ui.getRow(cells, 1)
@@ -584,7 +589,7 @@ describe('User Admin Component Tests', () => {
     const userAdmin = await testApp.mount(UsersAdminTable, {})
     const ui = new UserAdminUserHelpers(userAdmin)
 
-    const cells = ui.findCells(16)
+    const cells = ui.findCells(18)
     const { usernameCell: firstUsernameCell } = ui.getRow(cells, 0)
     expect(firstUsernameCell.text()).toContain('firstUser@example.com')
     const { usernameCell: secondUsernameCell } = ui.getRow(cells, 1)

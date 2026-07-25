@@ -67,6 +67,7 @@ class UserAdminResponseSerializer(ModelSerializer):
     # Max length set to match django user models first_name fields max length
     name = CharField(source="first_name", max_length=150)
     username = EmailField()
+    phone = CharField(source="profile.phone", read_only=True)
     workspaces = UserAdminWorkspacesSerializer(source="workspaceuser_set", many=True)
     two_factor_auth = serializers.SerializerMethodField()
 
@@ -76,6 +77,7 @@ class UserAdminResponseSerializer(ModelSerializer):
             "id",
             "username",
             "name",
+            "phone",
             "workspaces",
             "last_login",
             "date_joined",

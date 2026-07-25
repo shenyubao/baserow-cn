@@ -70,6 +70,11 @@ export default {
           true
         ),
         new CrudTableColumn(
+          'phone',
+          () => this.$t('usersAdminTable.phone'),
+          SimpleField
+        ),
+        new CrudTableColumn(
           'workspaces',
           () => this.$t('usersAdminTable.workspaces'),
           UserWorkspacesField

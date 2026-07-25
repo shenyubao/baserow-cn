@@ -63,14 +63,20 @@ class UsersAdminView(AdminListingView):
     }
 
     def get_queryset(self, request):
-        return User.objects.prefetch_related(
-            "workspaceuser_set",
-            "workspaceuser_set__workspace",
-            Prefetch(
-                "two_factor_auth_provider",
-                queryset=specific_queryset(TwoFactorAuthProviderModel.objects.all()),
-            ),
-        ).all()
+        return (
+            User.objects.select_related("profile")
+            .prefetch_related(
+                "workspaceuser_set",
+                "workspaceuser_set__workspace",
+                Prefetch(
+                    "two_factor_auth_provider",
+                    queryset=specific_queryset(
+                        TwoFactorAuthProviderModel.objects.all()
+                    ),
+                ),
+            )
+            .all()
+        )
 
     @extend_schema(
         tags=["Admin"],

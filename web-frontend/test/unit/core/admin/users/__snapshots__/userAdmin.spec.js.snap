@@ -42,6 +42,13 @@ exports[`User Admin Component Tests > A users attributes will be displayed 1`] =
           </th>
           <th style="" class="data-table__table-cell data-table__table-cell--header">
             <div class="data-table__table-cell-head">
+              <div>usersAdminTable.phone
+                <!--v-if-->
+              </div>
+            </div>
+          </th>
+          <th style="" class="data-table__table-cell data-table__table-cell--header">
+            <div class="data-table__table-cell-head">
               <div>usersAdminTable.workspaces
                 <!--v-if-->
               </div>
@@ -109,6 +116,11 @@ exports[`User Admin Component Tests > A users attributes will be displayed 1`] =
           <td class="data-table__table-cell data-table__table-cell--name">
             <div class="data-table__table-cell-content">
               <div title="user name">user name</div>
+            </div>
+          </td>
+          <td class="data-table__table-cell data-table__table-cell--phone">
+            <div class="data-table__table-cell-content">
+              <div title="+8613800138000">+8613800138000</div>
             </div>
           </td>
           <td class="data-table__table-cell data-table__table-cell--workspaces">
@@ -211,6 +223,13 @@ exports[`User Admin Component Tests > you can sort by multiple columns which wil
           </th>
           <th style="" class="data-table__table-cell data-table__table-cell--header">
             <div class="data-table__table-cell-head">
+              <div>usersAdminTable.phone
+                <!--v-if-->
+              </div>
+            </div>
+          </th>
+          <th style="" class="data-table__table-cell data-table__table-cell--header">
+            <div class="data-table__table-cell-head">
               <div>usersAdminTable.workspaces
                 <!--v-if-->
               </div>
@@ -280,6 +299,11 @@ exports[`User Admin Component Tests > you can sort by multiple columns which wil
               <div title="user_name">user_name</div>
             </div>
           </td>
+          <td class="data-table__table-cell data-table__table-cell--phone">
+            <div class="data-table__table-cell-content">
+              <div title=""></div>
+            </div>
+          </td>
           <td class="data-table__table-cell data-table__table-cell--workspaces">
             <div class="data-table__table-cell-content">
               <div class="expand-overflow-list">
@@ -339,6 +363,11 @@ exports[`User Admin Component Tests > you can sort by multiple columns which wil
               <div title="user_name">user_name</div>
             </div>
           </td>
+          <td class="data-table__table-cell data-table__table-cell--phone">
+            <div class="data-table__table-cell-content">
+              <div title=""></div>
+            </div>
+          </td>
           <td class="data-table__table-cell data-table__table-cell--workspaces">
             <div class="data-table__table-cell-content">
               <div class="expand-overflow-list">
@@ -396,6 +425,11 @@ exports[`User Admin Component Tests > you can sort by multiple columns which wil
           <td class="data-table__table-cell data-table__table-cell--name">
             <div class="data-table__table-cell-content">
               <div title="user_name">user_name</div>
+            </div>
+          </td>
+          <td class="data-table__table-cell data-table__table-cell--phone">
+            <div class="data-table__table-cell-content">
+              <div title=""></div>
             </div>
           </td>
           <td class="data-table__table-cell data-table__table-cell--workspaces">

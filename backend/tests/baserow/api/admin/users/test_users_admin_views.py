@@ -60,6 +60,7 @@ def test_admin_can_see_admin_users_endpoint(api_client, data_fixture):
         email="test@test.nl",
         password="password",
         first_name="Test1",
+        phone="+8613800138000",
         is_staff=True,
         date_joined=datetime(2021, 4, 1, 1, 0, 0, 0, tzinfo=timezone.utc),
     )
@@ -90,6 +91,7 @@ def test_admin_can_see_admin_users_endpoint(api_client, data_fixture):
                 "date_joined": "2021-04-01T01:00:00Z",
                 "name": staff_user.first_name,
                 "username": staff_user.email,
+                "phone": "+8613800138000",
                 "workspaces": unordered(
                     [
                         {
@@ -206,6 +208,7 @@ def test_admin_can_search_users(api_client, data_fixture):
                 "date_joined": "2021-04-01T01:00:00Z",
                 "name": searched_for_user.first_name,
                 "username": searched_for_user.email,
+                "phone": "",
                 "workspaces": [],
                 "id": searched_for_user.id,
                 "is_staff": False,
@@ -248,6 +251,7 @@ def test_admin_can_sort_users(api_client, data_fixture):
                 "date_joined": "2021-04-01T01:00:00Z",
                 "name": searched_for_user.first_name,
                 "username": searched_for_user.email,
+                "phone": "",
                 "workspaces": [],
                 "id": searched_for_user.id,
                 "is_staff": False,
@@ -539,6 +543,7 @@ def test_admin_can_create_user(api_client, data_fixture):
             "date_joined": "2020-01-02T12:00:00Z",
             "name": "Test1",
             "username": "test2@test.nl",
+            "phone": "",
             "workspaces": [],
             "id": user.id,
             "is_staff": True,
@@ -649,6 +654,7 @@ def test_admin_can_patch_user(api_client, data_fixture):
         "date_joined": "2021-04-01T01:00:00Z",
         "name": user.first_name,
         "username": "some_other_email@test.nl",
+        "phone": "",
         "workspaces": [],
         "id": user.id,
         "is_staff": True,
@@ -683,6 +689,7 @@ def test_admin_can_patch_user_without_providing_password(api_client, data_fixtur
         "date_joined": "2021-04-01T01:00:00Z",
         "name": "Test2",
         "username": "some_other_email@test.nl",
+        "phone": "",
         "workspaces": [],
         "id": user.id,
         "is_staff": True,

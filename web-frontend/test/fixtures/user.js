@@ -2,6 +2,7 @@ export function aUser({
   id = 1,
   username = 'user@baserow.io',
   name = 'user_name',
+  phone = '',
   workspaces = [
     {
       id: 1,
@@ -19,6 +20,7 @@ export function aUser({
     id,
     username,
     name,
+    phone,
     workspaces,
     last_login: lastLogin,
     date_joined: dateJoined,
