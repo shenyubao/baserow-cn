@@ -85,6 +85,7 @@ class UserSkillConfig(BigAutoFieldMixin, CreatedAndUpdatedOnMixin, models.Model)
     allowlist = ArrayField(
         base_field=models.CharField(max_length=255),
         default=list,
+        db_default=[],
         blank=True,
         help_text=(
             "Skill names explicitly allowed. When non-empty, only these skills "
@@ -94,6 +95,7 @@ class UserSkillConfig(BigAutoFieldMixin, CreatedAndUpdatedOnMixin, models.Model)
     denylist = ArrayField(
         base_field=models.CharField(max_length=255),
         default=list,
+        db_default=[],
         blank=True,
         help_text="Skill names explicitly denied (used only when allowlist is empty).",
     )

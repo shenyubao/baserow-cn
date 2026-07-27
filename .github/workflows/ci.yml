@@ -495,8 +495,14 @@ jobs:
       - name: Run backend tests for group ${{ matrix.group }}
         run: |
           mkdir -p reports
+          container_name="baserow_backend_test_${{ github.run_id }}_${{ github.run_attempt }}_${{ matrix.group }}"
+          cleanup() {
+            docker rm -f "$container_name" >/dev/null 2>&1 || true
+          }
+          trap cleanup EXIT
+          test_exit_code=0
           docker run \
-            --name=baserow_backend_test_container \
+            --name="$container_name" \
             --network="${{ job.services.db.network }}" \
             -e PYTEST_SPLITS=10 \
             -e PYTEST_SPLIT_GROUP=${{ matrix.group }} \
@@ -506,9 +512,9 @@ jobs:
             -e DATABASE_USER=baserow \
             -e DATABASE_PASSWORD=baserow \
             -e SECRET_KEY=test-secret-key \
-            ${{ needs.build-backend.outputs.image }} ci-test
-          docker cp baserow_backend_test_container:/baserow/backend/reports/. ./reports
-          docker rm baserow_backend_test_container
+            ${{ needs.build-backend.outputs.image }} ci-test || test_exit_code=$?
+          docker cp "$container_name":/baserow/backend/reports/. ./reports || true
+          exit "$test_exit_code"
 
       - name: Upload test reports
         uses: actions/upload-artifact@v4

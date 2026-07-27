@@ -2,6 +2,8 @@ from django.conf import settings
 from django.contrib.postgres.fields import ArrayField
 from django.db import migrations, models
 
+import baserow.core.fields
+
 
 class Migration(migrations.Migration):
     dependencies = [
@@ -23,7 +25,7 @@ class Migration(migrations.Migration):
                     ),
                 ),
                 ("created_on", models.DateTimeField(auto_now_add=True)),
-                ("updated_on", models.DateTimeField(auto_now=True)),
+                ("updated_on", baserow.core.fields.SyncedDateTimeField(auto_now=True)),
                 (
                     "allowlist",
                     ArrayField(
@@ -31,6 +33,10 @@ class Migration(migrations.Migration):
                         db_default=[],
                         default=list,
                         blank=True,
+                        help_text=(
+                            "Skill names explicitly allowed. When non-empty, only "
+                            "these skills are available and the denylist is ignored."
+                        ),
                     ),
                 ),
                 (
@@ -40,6 +46,10 @@ class Migration(migrations.Migration):
                         db_default=[],
                         default=list,
                         blank=True,
+                        help_text=(
+                            "Skill names explicitly denied (used only when allowlist "
+                            "is empty)."
+                        ),
                     ),
                 ),
                 (
@@ -54,7 +64,7 @@ class Migration(migrations.Migration):
             ],
             options={
                 "indexes": [
-                    models.Index(fields=["user"], name="user_skill_config_user_idx")
+                    models.Index(fields=["user"], name="baserow_ent_user_id_b8acff_idx")
                 ],
             },
         ),
