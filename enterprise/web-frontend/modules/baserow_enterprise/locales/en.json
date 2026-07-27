@@ -98,7 +98,8 @@
   "adminType": {
     "AuditLog": "Audit log",
     "Authentication": "Authentication",
-    "DataScanner": "Data scanner"
+    "DataScanner": "Data scanner",
+    "Skills": "Skills"
   },
   "dataScanner": {
     "title": "Data scanner",
@@ -853,5 +854,25 @@
   },
   "assistantOnboardingMessage": {
     "instructing": "Instructing Kuma to create your database."
+  },
+  "skills": {
+    "title": "Assistant skills",
+    "subtitle": "Control which SKILL.md skills each user can load into the AI assistant.",
+    "loading": "Loading…",
+    "noUsers": "No users found.",
+    "search": "Search by username or email…",
+    "edit": "Edit",
+    "allAllowed": "All skills allowed",
+    "allowlistLabel": "Allowlist",
+    "denylistLabel": "Denylist",
+    "editTitle": "Skills for {user}",
+    "precedenceHint": "When the allowlist is non-empty, only those skills are available and the denylist is ignored. Otherwise every skill is available except those in the denylist.",
+    "allowlist": "Allowlist (only these skills)",
+    "denylist": "Denylist (block these skills)",
+    "addSkill": "Type a skill name and press Enter",
+    "available": "Available on server:",
+    "cancel": "Cancel",
+    "save": "Save",
+    "remove": "Remove"
   }
 }

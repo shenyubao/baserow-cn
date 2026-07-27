@@ -46,6 +46,10 @@ from baserow_enterprise.assistant.telemetry import (
     PosthogTracingCallback,
     setup_instrumentation,
 )
+from baserow_enterprise.assistant.skills import (
+    build_skills_manifest,
+    create_skills_toolset,
+)
 from baserow_enterprise.assistant.tools.navigation.utils import unsafe_navigate_to
 from baserow_enterprise.assistant.tools.registries import assistant_tool_registry
 from baserow_premium.api.user.user_data_types import ActiveLicensesDataType
@@ -183,6 +187,13 @@ class Assistant:
         self._deps.application_manifest = app_m
         self._deps.automation_manifest = auto_m
         self._deps.explain_manifest = explain_m
+
+        # Skills (pydantic-deep SKILL.md) filtered by the user's allow/deny
+        # configuration. ``None`` when the skills directory is disabled.
+        self._skills_toolset = create_skills_toolset(self._user)
+        self._deps.skills_manifest = build_skills_manifest(
+            self._skills_toolset, builtin_tools=self._deps.active_manifest
+        )
 
         setup_instrumentation()
 
@@ -482,7 +493,7 @@ class Assistant:
             model=self._model,
             message_history=message_history,
             usage_limits=UsageLimits(request_limit=200),
-            toolsets=[self._toolset],
+            toolsets=self._combined_toolsets(),
             model_settings=get_model_settings(self._model_string, ORCHESTRATOR),
         ):
             if isinstance(event, AgentRunResultEvent):
@@ -514,6 +525,18 @@ class Assistant:
                     await self._enqueue_reasoning(queue, cleaned)
 
         return None
+
+    def _combined_toolsets(self) -> list:
+        """Return the toolsets to pass to the agent run.
+
+        Always includes the assistant toolset; appends the skills toolset
+        when the skills directory is configured and the user has access.
+        """
+
+        toolsets = [self._toolset]
+        if self._skills_toolset is not None:
+            toolsets.append(self._skills_toolset)
+        return toolsets
 
     @staticmethod
     def _get_content_delta(event: Any) -> str | None:

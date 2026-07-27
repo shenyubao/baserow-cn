@@ -7,6 +7,15 @@ import snoop
 from .base import *  # noqa: F403, F401
 from .utils import setup_dev_e2e, str_to_bool
 
+# Prepend a dev-only authentication backend that accepts either the user's
+# `username` or `email`. The default Django backend only matches
+# `USERNAME_FIELD` (= `username` for `auth.User`), but Baserow's login form
+# sends `email`, so without this nobody can authenticate against the default
+# `auth.User` model in a pure-dev setup.
+_DEV_AUTH_BACKEND = "baserow.config.settings.dev_auth.EmailOrUsernameModelBackend"
+if _DEV_AUTH_BACKEND not in AUTHENTICATION_BACKENDS:  # noqa: F405
+    AUTHENTICATION_BACKENDS = [_DEV_AUTH_BACKEND, *AUTHENTICATION_BACKENDS]  # noqa: F405
+
 SECRET_KEY = os.getenv("SECRET_KEY", "dev_hardcoded_secret_key")  # noqa: F405
 SIMPLE_JWT["SIGNING_KEY"] = (  # noqa: F405
     os.getenv("BASEROW_JWT_SIGNING_KEY") or "dev_hardcoded_jwt_signing_key"

@@ -1,0 +1,25 @@
+{
+  "skills": {
+    "title": "助理技能",
+    "subtitle": "控制每个用户可在 AI 助理中加载的 SKILL.md 技能。",
+    "loading": "正在加载…",
+    "noUsers": "未找到用户。",
+    "search": "按用户名或邮箱搜索…",
+    "edit": "编辑",
+    "allAllowed": "允许所有技能",
+    "allowlistLabel": "白名单",
+    "denylistLabel": "黑名单",
+    "editTitle": "用户 {user} 的技能",
+    "precedenceHint": "当白名单非空时，仅启用白名单中的技能（黑名单将被忽略）。否则除黑名单中的技能外，其余全部可用。",
+    "allowlist": "白名单（仅这些技能）",
+    "denylist": "黑名单（屏蔽这些技能）",
+    "addSkill": "输入技能名称后回车",
+    "available": "服务器上已发现：",
+    "cancel": "取消",
+    "save": "保存",
+    "remove": "移除"
+  },
+  "adminType": {
+    "Skills": "技能"
+  }
+}

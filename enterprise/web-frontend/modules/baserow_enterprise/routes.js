@@ -31,6 +31,11 @@ export const rootChildRoutes = [
     ],
   },
   {
+    name: 'admin-skills',
+    path: '/admin/skills',
+    file: path.resolve(__dirname, 'pages/admin/skills.vue'),
+  },
+  {
     name: 'workspace-audit-log',
     path: '/workspace/:workspaceId/audit-log',
     file: path.resolve(__dirname, 'pages/auditLog.vue'),

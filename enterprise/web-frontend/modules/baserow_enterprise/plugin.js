@@ -11,9 +11,11 @@ import {
   AuditLogType,
   AuthProvidersType,
   DataScannerType,
+  SkillsAdminType,
 } from '@baserow_enterprise/adminTypes'
 import authProviderAdminStore from '@baserow_enterprise/store/authProviderAdmin'
 import assistantStore from '@baserow_enterprise/store/assistant'
+import skillAdminStore from '@baserow_enterprise/store/skillAdmin'
 import { PasswordAuthProviderType as CorePasswordAuthProviderType } from '@baserow/modules/core/authProviderTypes'
 import { MadeWithBaserowBuilderPageDecoratorType } from '@baserow_enterprise/builderPageDecoratorTypes'
 import {
@@ -130,8 +132,10 @@ export default defineNuxtPlugin({
 
     $store.registerModuleNuxtSafe('authProviderAdmin', authProviderAdminStore)
     $store.registerModuleNuxtSafe('assistant', assistantStore)
+    $store.registerModuleNuxtSafe('skillAdmin', skillAdminStore)
 
     $registry.register('admin', new AuthProvidersType(context))
+    $registry.register('admin', new SkillsAdminType(context))
     $registry.unregister(
       'authProvider',
       new CorePasswordAuthProviderType(context)
