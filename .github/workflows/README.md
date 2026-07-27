@@ -4,9 +4,11 @@
 
 **File:** `publish-release-images.yml`
 
-The workflow builds the backend, web frontend, and all-in-one images on native
-AMD64 and ARM64 GitHub-hosted runners. It stores temporary architecture-specific
-images in GHCR, then publishes multi-platform manifests to Docker Hub.
+The workflow builds the backend, web frontend, and all-in-one images on the
+repository self-hosted runner (`self-hosted`, Linux/X64). ARM64 images are
+built via QEMU/buildx on that same runner. It stores temporary
+architecture-specific images in GHCR, then publishes multi-platform manifests
+to Docker Hub.
 
 It runs for every push to `develop`, when a Git tag is pushed, and can also be
 started manually from the Actions tab with an explicit image tag. A `develop`
