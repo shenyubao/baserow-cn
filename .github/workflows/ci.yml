@@ -526,12 +526,13 @@ jobs:
           include-hidden-files: true
 
       - name: Publish test results
-        uses: EnricoMi/publish-unit-test-result-action@v2
+        uses: mikepenz/action-junit-report@v6
         if: always()
         with:
-          files: reports/report.xml
+          report_paths: reports/report.xml
           check_name: Backend Tests (Group ${{ matrix.group }})
-          comment_mode: off
+          fail_on_failure: false
+          require_tests: false
 
   test-frontend:
     name: Web-Frontend Tests (Shard ${{ matrix.shard }})
@@ -601,12 +602,13 @@ jobs:
           include-hidden-files: true
 
       - name: Publish test results
-        uses: EnricoMi/publish-unit-test-result-action@v2
+        uses: mikepenz/action-junit-report@v6
         if: always()
         with:
-          files: reports/junit.xml
+          report_paths: reports/junit.xml
           check_name: Web-Frontend Tests (Shard ${{ matrix.shard }})
-          comment_mode: off
+          fail_on_failure: false
+          require_tests: false
 
   test-zapier:
     name: Zapier Integration Tests
@@ -933,7 +935,7 @@ jobs:
         run: |
           cd e2e-tests
           yarn install
-          npx playwright merge-reports --reporter html blob-report/
+          npx playwright merge-reports --config=playwright.config.ts --reporter html blob-report/
 
       - name: Upload merged E2E report
         uses: actions/upload-artifact@v4
