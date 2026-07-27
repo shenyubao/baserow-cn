@@ -54,6 +54,7 @@ def test_admin_users_endpoint_contains_highest_role(
                 "date_joined": "2021-04-01T01:00:00Z",
                 "name": staff_user.first_name,
                 "username": staff_user.email,
+                "phone": "",
                 "highest_role_uid": "ADMIN",
                 "workspaces": unordered(
                     [
