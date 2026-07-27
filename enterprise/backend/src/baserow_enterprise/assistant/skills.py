@@ -27,8 +27,9 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-import yaml
 from django.conf import settings
+
+import yaml
 from pydantic_ai import RunContext
 from pydantic_ai.toolsets import FunctionToolset
 
@@ -105,7 +106,9 @@ def discover_all_skills() -> dict[str, Skill]:
         try:
             name, description, body = _parse_skill_md(skill_md)
             if name in skills:
-                logger.warning("[assistant] Duplicate skill name '%s'; skipping %s", name, skill_md)
+                logger.warning(
+                    "[assistant] Duplicate skill name '%s'; skipping %s", name, skill_md
+                )
                 continue
             skills[name] = Skill(
                 name=name, description=description, path=skill_md.parent, content=body
@@ -209,7 +212,9 @@ class _SkillsToolset(FunctionToolset):
             """
             if not self._skills:
                 return "No skills are available."
-            lines = [f"- {name}: {s.description}" for name, s in sorted(self._skills.items())]
+            lines = [
+                f"- {name}: {s.description}" for name, s in sorted(self._skills.items())
+            ]
             return "\n".join(lines)
 
         @self.tool
@@ -226,7 +231,9 @@ class _SkillsToolset(FunctionToolset):
             return skill.content
 
         @self.tool
-        async def read_skill_resource(ctx: RunContext, skill_name: str, resource: str) -> str:
+        async def read_skill_resource(
+            ctx: RunContext, skill_name: str, resource: str
+        ) -> str:
             """Read a supplementary file (template, doc, data) from a skill.
 
             Resource paths are relative to the skill folder (e.g.
@@ -237,7 +244,10 @@ class _SkillsToolset(FunctionToolset):
                 return f"Skill '{skill_name}' not found."
             target = (skill.path / resource).resolve()
             # Prevent path traversal outside the skill folder.
-            if target != skill.path.resolve() and skill.path.resolve() not in target.parents:
+            if (
+                target != skill.path.resolve()
+                and skill.path.resolve() not in target.parents
+            ):
                 return f"Resource '{resource}' is outside the skill folder."
             if not target.is_file():
                 return f"Resource '{resource}' not found in skill '{skill_name}'."

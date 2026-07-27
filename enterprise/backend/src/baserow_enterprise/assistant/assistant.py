@@ -42,13 +42,13 @@ from baserow_enterprise.assistant.model_profiles import (
     get_model_string,
 )
 from baserow_enterprise.assistant.retrying_model import RetryingModel
-from baserow_enterprise.assistant.telemetry import (
-    PosthogTracingCallback,
-    setup_instrumentation,
-)
 from baserow_enterprise.assistant.skills import (
     build_skills_manifest,
     create_skills_toolset,
+)
+from baserow_enterprise.assistant.telemetry import (
+    PosthogTracingCallback,
+    setup_instrumentation,
 )
 from baserow_enterprise.assistant.tools.navigation.utils import unsafe_navigate_to
 from baserow_enterprise.assistant.tools.registries import assistant_tool_registry

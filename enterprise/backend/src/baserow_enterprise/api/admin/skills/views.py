@@ -1,11 +1,10 @@
 from django.contrib.auth import get_user_model
+from django.db.models import Q
 
 from drf_spectacular.utils import extend_schema
 from rest_framework.permissions import IsAdminUser
 from rest_framework.response import Response
 from rest_framework.views import APIView
-
-from baserow.api.admin.views import APIListingView
 
 from baserow_enterprise.assistant.models import UserSkillConfig
 
@@ -84,9 +83,7 @@ class UserSkillConfigUpdateView(APIView):
 
     @extend_schema(responses=UserSkillConfigSerializer)
     def get(self, request, user_id: int):
-        config, _ = UserSkillConfig.objects.get_or_create(
-            user_id=user_id, defaults={}
-        )
+        config, _ = UserSkillConfig.objects.get_or_create(user_id=user_id, defaults={})
         return Response(UserSkillConfigSerializer(config).data)
 
     @extend_schema(
@@ -97,9 +94,7 @@ class UserSkillConfigUpdateView(APIView):
         serializer = UserSkillConfigUpdateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
-        config, _ = UserSkillConfig.objects.get_or_create(
-            user_id=user_id, defaults={}
-        )
+        config, _ = UserSkillConfig.objects.get_or_create(user_id=user_id, defaults={})
         config.allowlist = serializer.validated_data["allowlist"]
         config.denylist = serializer.validated_data["denylist"]
         config.save()

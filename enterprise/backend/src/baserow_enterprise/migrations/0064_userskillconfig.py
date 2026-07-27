@@ -4,7 +4,6 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
         ("baserow_enterprise", "0063_dingtalk_auth_provider"),
         ("core", "0115_alter_userprofile_language"),
@@ -54,7 +53,9 @@ class Migration(migrations.Migration):
                 ),
             ],
             options={
-                "indexes": [models.Index(fields=["user"], name="user_skill_config_user_idx")],
+                "indexes": [
+                    models.Index(fields=["user"], name="user_skill_config_user_idx")
+                ],
             },
         ),
     ]

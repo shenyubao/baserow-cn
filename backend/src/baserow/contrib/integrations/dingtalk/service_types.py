@@ -42,9 +42,7 @@ def _ensure_baserow_user_ids(value: Any) -> list[int]:
         try:
             user_ids.append(int(item))
         except (TypeError, ValueError) as exc:
-            raise ValidationError(
-                "Baserow users must contain valid user IDs."
-            ) from exc
+            raise ValidationError("Baserow users must contain valid user IDs.") from exc
     return user_ids
 
 
