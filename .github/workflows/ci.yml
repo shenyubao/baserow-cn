@@ -31,7 +31,7 @@ env:
 jobs:
   check-build-and-publish:
     name: Check build and publish
-    runs-on: ubuntu-latest
+    runs-on: self-hosted
     outputs:
       should_build_and_publish: ${{ steps.setflag.outputs.should_build_and_publish }}
       should_trigger_saas: ${{ steps.setflag.outputs.should_trigger_saas }}
@@ -60,7 +60,7 @@ jobs:
 
   build-backend:
     name: Build Backend CI Image
-    runs-on: ubuntu-latest
+    runs-on: self-hosted
     permissions:
       contents: read
       packages: write
@@ -130,7 +130,7 @@ jobs:
 
   build-frontend:
     name: Build Web-Frontend CI Image
-    runs-on: ubuntu-latest
+    runs-on: self-hosted
     permissions:
       contents: read
       packages: write
@@ -205,7 +205,7 @@ jobs:
   # Detect which files have changed to skip unnecessary jobs
   detect-changes:
     name: Detect Changed Files
-    runs-on: ubuntu-latest
+    runs-on: self-hosted
     permissions:
       contents: read
       pull-requests: read
@@ -250,7 +250,7 @@ jobs:
               - '.github/workflows/trigger-helm-chart-upload.yml'
   backend-lint:
     name: Backend Lint
-    runs-on: ubuntu-latest
+    runs-on: self-hosted
     needs:
       - detect-changes
     if: needs.detect-changes.outputs.backend == 'true' || github.ref_name == 'develop' || github.ref_name == 'master'
@@ -270,7 +270,7 @@ jobs:
 
   frontend-lint:
     name: Web-Frontend Lint
-    runs-on: ubuntu-latest
+    runs-on: self-hosted
     needs:
       - build-frontend
       - detect-changes
@@ -305,7 +305,7 @@ jobs:
 
   dockerfile-lint:
     name: Dockerfile Lint (hadolint)
-    runs-on: ubuntu-latest
+    runs-on: self-hosted
     needs:
       - detect-changes
     if: needs.detect-changes.outputs.dockerfiles == 'true' || github.ref_name == 'develop' || github.ref_name == 'master'
@@ -346,7 +346,7 @@ jobs:
 
   helm-chart-lint:
     name: Helm Chart Lint
-    runs-on: ubuntu-latest
+    runs-on: self-hosted
     needs:
       - detect-changes
     if: needs.detect-changes.outputs.helm == 'true' || github.ref_name == 'develop' || github.ref_name == 'master'
@@ -380,7 +380,7 @@ jobs:
 
   backend-check-startup:
     name: Backend Startup Check
-    runs-on: ubuntu-latest
+    runs-on: self-hosted
     needs:
       - build-backend
       - detect-changes
@@ -443,7 +443,7 @@ jobs:
 
   test-backend:
     name: Backend Tests (Group ${{ matrix.group }})
-    runs-on: ubuntu-latest
+    runs-on: self-hosted
     needs:
       - build-backend
       - backend-lint
@@ -529,7 +529,7 @@ jobs:
 
   test-frontend:
     name: Web-Frontend Tests (Shard ${{ matrix.shard }})
-    runs-on: ubuntu-latest
+    runs-on: self-hosted
     needs:
       - build-frontend
       - detect-changes
@@ -600,7 +600,7 @@ jobs:
 
   test-zapier:
     name: Zapier Integration Tests
-    runs-on: ubuntu-latest
+    runs-on: self-hosted
     needs:
       - detect-changes
     if: needs.detect-changes.outputs.zapier == 'true' || github.ref_name == 'develop' || github.ref_name == 'master'
@@ -625,7 +625,7 @@ jobs:
 
   check-mjml-compiled:
     name: Check MJML Email Templates Compiled
-    runs-on: ubuntu-latest
+    runs-on: self-hosted
     needs:
       - detect-changes
     if: needs.detect-changes.outputs.mjml == 'true' || github.ref_name == 'develop' || github.ref_name == 'master'
@@ -663,7 +663,7 @@ jobs:
   test-e2e:
     name: E2E Tests (Shard ${{ matrix.shard }})
     timeout-minutes: 60
-    runs-on: ubuntu-latest
+    runs-on: self-hosted
     needs:
       - detect-changes
       - build-backend
@@ -898,7 +898,7 @@ jobs:
 
   collect-e2e-reports:
     name: Collect E2E Test Reports
-    runs-on: ubuntu-latest
+    runs-on: self-hosted
     needs: [test-e2e]
     permissions:
       contents: read
@@ -939,7 +939,7 @@ jobs:
 
   collect-coverage:
     name: Collect Backend Coverage
-    runs-on: ubuntu-latest
+    runs-on: self-hosted
     needs: [test-backend]
     permissions:
       contents: read
@@ -1005,7 +1005,7 @@ jobs:
 
   build-final-backend:
     name: Build Final Backend Image
-    runs-on: ubuntu-latest
+    runs-on: self-hosted
     if: needs.check-build-and-publish.outputs.should_build_and_publish == 'true' && (github.ref_name == 'develop' || github.ref_name == 'master' || github.event_name == 'workflow_dispatch')
     needs:
       - test-backend
@@ -1047,7 +1047,7 @@ jobs:
 
   build-final-web-frontend:
     name: Build Final Web-Frontend Image
-    runs-on: ubuntu-latest
+    runs-on: self-hosted
     if: needs.check-build-and-publish.outputs.should_build_and_publish == 'true' && (github.ref_name == 'develop' || github.ref_name == 'master' || github.event_name == 'workflow_dispatch')
     needs:
       - test-frontend
@@ -1089,7 +1089,7 @@ jobs:
 
   build-final-all-in-one:
     name: Build All-in-One Image
-    runs-on: ubuntu-latest
+    runs-on: self-hosted
     if: needs.check-build-and-publish.outputs.should_build_and_publish == 'true' && (github.ref_name == 'develop' || github.ref_name == 'master' || github.event_name == 'workflow_dispatch')
     needs:
       - build-final-backend
@@ -1130,7 +1130,7 @@ jobs:
 
   build-cloudron:
     name: Build Cloudron Image
-    runs-on: ubuntu-latest
+    runs-on: self-hosted
     if: needs.check-build-and-publish.outputs.should_build_and_publish == 'true' && (github.ref_name == 'develop' || github.ref_name == 'master' || github.event_name == 'workflow_dispatch')
     needs:
       - build-final-all-in-one
@@ -1169,7 +1169,7 @@ jobs:
 
   publish-develop-latest-backend:
     name: Publish develop-latest backend image
-    runs-on: ubuntu-latest
+    runs-on: self-hosted
     if: needs.check-build-and-publish.outputs.should_build_and_publish == 'true' && github.ref_name == 'develop'
     needs:
       - build-final-backend
@@ -1209,7 +1209,7 @@ jobs:
 
   publish-webfrontend-develop-latest-image:
     name: Publish develop-latest web-frontend image
-    runs-on: ubuntu-latest
+    runs-on: self-hosted
     if: needs.check-build-and-publish.outputs.should_build_and_publish == 'true' && github.ref_name == 'develop'
     needs:
       - build-final-web-frontend
@@ -1249,7 +1249,7 @@ jobs:
 
   publish-all-in-one-develop-latest-image:
     name: Publish develop-latest all-in-one image
-    runs-on: ubuntu-latest
+    runs-on: self-hosted
     if: needs.check-build-and-publish.outputs.should_build_and_publish == 'true' && github.ref_name == 'develop'
     needs:
       - build-final-all-in-one
@@ -1289,7 +1289,7 @@ jobs:
 
   publish-cloudron-develop-latest-image:
     name: Publish develop-latest Cloudron image
-    runs-on: ubuntu-latest
+    runs-on: self-hosted
     if: needs.check-build-and-publish.outputs.should_build_and_publish == 'true' && github.ref_name == 'develop'
     needs:
       - build-cloudron
@@ -1345,7 +1345,7 @@ jobs:
 
   ci-status:
     name: CI Status
-    runs-on: ubuntu-latest
+    runs-on: self-hosted
     if: always()
     needs:
       # Lint jobs (can be skipped based on path changes)
@@ -1450,7 +1450,7 @@ jobs:
 
   trigger-saas-build:
     name: Trigger SaaS GitLab Pipeline
-    runs-on: ubuntu-latest
+    runs-on: self-hosted
     needs:
       - build-final-backend
       - build-final-web-frontend

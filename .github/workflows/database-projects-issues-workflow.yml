@@ -18,7 +18,7 @@ on:
 
 jobs:
   update-project-fields:
-    runs-on: ubuntu-latest
+    runs-on: self-hosted
     steps:
       - name: Add Issue to Project
         uses: actions/github-script@v7
