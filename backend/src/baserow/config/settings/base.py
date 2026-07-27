@@ -1606,6 +1606,10 @@ BASEROW_USE_LOCAL_CACHE = str_to_bool(os.getenv("BASEROW_USE_LOCAL_CACHE", "true
 
 BASEROW_EMBEDDINGS_API_URL = os.getenv("BASEROW_EMBEDDINGS_API_URL", "")
 
+# Directory scanned for assistant skills (pydantic-deep SKILL.md format).
+# Leave empty to disable the skills system entirely.
+BASEROW_SKILLS_DIR = os.getenv("BASEROW_SKILLS_DIR", "")
+
 # -- CACHALOT SETTINGS --
 
 CACHALOT_TIMEOUT = int(os.getenv("BASEROW_CACHALOT_TIMEOUT", 60 * 60 * 24 * 7))

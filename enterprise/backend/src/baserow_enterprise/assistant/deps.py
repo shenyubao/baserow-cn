@@ -128,6 +128,7 @@ class AssistantDeps:
     application_manifest: str = ""
     automation_manifest: str = ""
     explain_manifest: str = ""
+    skills_manifest: str = ""
     original_request: str = ""
 
     @property

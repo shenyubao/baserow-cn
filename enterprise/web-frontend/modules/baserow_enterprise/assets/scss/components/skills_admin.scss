@@ -1,0 +1,309 @@
+.skills-admin {
+  width: 100%;
+  max-width: 720px;
+  padding: 8px;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+.skills-admin__header {
+  margin-top: 48px;
+  margin-bottom: 24px;
+}
+
+.skills-admin__title {
+  margin: 0 0 8px 0;
+  font-size: 24px;
+  font-weight: 600;
+  line-height: 32px;
+}
+
+.skills-admin__subtitle {
+  margin: 0;
+  color: $color-neutral-500;
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.skills-admin__toolbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.skills-admin__search {
+  flex: 1;
+  max-width: 320px;
+  height: 36px;
+  padding: 0 12px;
+  border: 1px solid $color-neutral-200;
+  border-radius: 4px;
+  background-color: $palette-neutral-0;
+  font-size: 14px;
+  line-height: 20px;
+
+  &:focus {
+    outline: none;
+    border-color: $color-primary-500;
+  }
+}
+
+.skills-admin__empty {
+  padding: 32px 16px;
+  text-align: center;
+  color: $color-neutral-500;
+  font-size: 14px;
+  border: 1px dashed $color-neutral-200;
+  border-radius: 4px;
+}
+
+.skills-admin__items {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid $color-neutral-200;
+  border-radius: 4px;
+  overflow: hidden;
+  background-color: $palette-neutral-0;
+}
+
+.skills-admin__item {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 16px;
+  border-bottom: 1px solid $color-neutral-200;
+
+  &:last-child {
+    border-bottom: 0;
+  }
+}
+
+.skills-admin__item-user {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: 1;
+  min-width: 0;
+}
+
+.skills-admin__item-info {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.skills-admin__username {
+  font-size: 14px;
+  font-weight: 500;
+  color: $color-neutral-700;
+  line-height: 20px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.skills-admin__email {
+  font-size: 12px;
+  color: $color-neutral-500;
+  line-height: 16px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.skills-admin__item-status {
+  min-width: 200px;
+}
+
+.skills-admin__status {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 12px;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 16px;
+}
+
+.skills-admin__status--allowlist {
+  background-color: $color-primary-100;
+  color: $color-primary-700;
+}
+
+.skills-admin__status--denylist {
+  background-color: $color-warning-100;
+  color: $color-warning-700;
+}
+
+.skills-admin__status--all {
+  background-color: $color-neutral-100;
+  color: $color-neutral-700;
+}
+
+.skills-admin__status-list {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.skills-admin__status-chip {
+  padding: 2px 8px;
+  border-radius: 12px;
+  background-color: $color-neutral-100;
+  color: $color-neutral-700;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 16px;
+}
+
+.skills-admin__actions {
+  display: flex;
+  gap: 8px;
+}
+
+.skills-admin__modal {
+  & .box__title {
+    margin-top: 0;
+  }
+}
+
+.skills-admin__precedence {
+  padding: 8px 12px;
+  margin-bottom: 16px;
+  background-color: $color-neutral-100;
+  border-left: 3px solid $color-primary-500;
+  border-radius: 2px;
+  font-size: 13px;
+  line-height: 18px;
+  color: $color-neutral-700;
+}
+
+.skills-admin__field {
+  margin-bottom: 20px;
+}
+
+.skills-admin__field-label {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 13px;
+  font-weight: 500;
+  color: $color-neutral-700;
+  line-height: 18px;
+}
+
+.skills-admin__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 8px;
+  min-height: 38px;
+  border: 1px solid $color-neutral-200;
+  border-radius: 4px;
+  background-color: $palette-neutral-0;
+  cursor: text;
+}
+
+.skills-admin__chips:focus-within {
+  border-color: $color-primary-500;
+}
+
+.skills-admin__chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  background-color: $color-primary-100;
+  color: $color-primary-700;
+  border-radius: 12px;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 16px;
+}
+
+.skills-admin__chip-remove {
+  border: 0;
+  padding: 0;
+  background: none;
+  color: inherit;
+  font-size: 14px;
+  line-height: 14px;
+  cursor: pointer;
+  opacity: 0.6;
+
+  &:hover {
+    opacity: 1;
+  }
+}
+
+.skills-admin__chip-input {
+  flex: 1;
+  min-width: 120px;
+  border: 0;
+  outline: none;
+  font-size: 13px;
+  line-height: 18px;
+  background: transparent;
+}
+
+.skills-admin__available {
+  margin-top: 24px;
+  padding: 12px;
+  background-color: $color-neutral-100;
+  border-radius: 4px;
+}
+
+.skills-admin__available-title {
+  margin: 0 0 8px 0;
+  font-size: 12px;
+  font-weight: 500;
+  color: $color-neutral-500;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.skills-admin__available-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.skills-admin__available-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  background-color: $palette-neutral-0;
+  border: 1px solid $color-neutral-200;
+  border-radius: 12px;
+  font-size: 12px;
+  color: $color-neutral-700;
+  cursor: pointer;
+  transition: border-color 0.15s, background-color 0.15s;
+
+  &:hover {
+    border-color: $color-primary-500;
+    background-color: $color-primary-100;
+  }
+}
+
+.skills-admin__available-item--disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.skills-admin__available-name {
+  font-weight: 500;
+}
+
+.skills-admin__available-desc {
+  color: $color-neutral-500;
+}
+
+.skills-admin__modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 24px;
+}

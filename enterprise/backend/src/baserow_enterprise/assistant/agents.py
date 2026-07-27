@@ -68,6 +68,15 @@ def dynamic_license_tier(ctx) -> str:
 
 
 @main_agent.instructions
+def dynamic_skills(ctx) -> str:
+    """Inject the available skills manifest into the system prompt."""
+
+    if ctx.deps.skills_manifest:
+        return f"\n{ctx.deps.skills_manifest}"
+    return ""
+
+
+@main_agent.instructions
 def dynamic_current_task(ctx) -> str:
     """Pin the original user request as immutable context."""
 

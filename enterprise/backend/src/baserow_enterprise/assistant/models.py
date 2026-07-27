@@ -2,6 +2,7 @@ import uuid
 from typing import Iterable, NamedTuple
 
 from django.contrib.auth import get_user_model
+from django.contrib.postgres.fields import ArrayField
 from django.db import models
 
 from baserow.core.mixins import BigAutoFieldMixin, CreatedAndUpdatedOnMixin
@@ -58,6 +59,58 @@ class AssistantChat(BigAutoFieldMixin, CreatedAndUpdatedOnMixin, models.Model):
 
     def __str__(self):
         return f"Chat: {self.title} ({self.user_id})"
+
+
+class UserSkillConfig(BigAutoFieldMixin, CreatedAndUpdatedOnMixin, models.Model):
+    """
+    Per-user allow/deny configuration for assistant skills.
+
+    A skill is a folder containing a ``SKILL.md`` file (pydantic-deep format).
+    Admins use the enterprise admin dashboard to control which skills a given
+    user may load into the assistant.
+
+    Precedence:
+    - If ``allowlist`` is non-empty, ONLY those skills are available and
+      ``denylist`` is ignored.
+    - If ``allowlist`` is empty, every skill is available except those in
+      ``denylist``.
+    """
+
+    user = models.OneToOneField(
+        User,
+        on_delete=models.CASCADE,
+        related_name="skill_config",
+        help_text="The user this skill configuration applies to.",
+    )
+    allowlist = ArrayField(
+        base_field=models.CharField(max_length=255),
+        default=list,
+        blank=True,
+        help_text=(
+            "Skill names explicitly allowed. When non-empty, only these skills "
+            "are available and the denylist is ignored."
+        ),
+    )
+    denylist = ArrayField(
+        base_field=models.CharField(max_length=255),
+        default=list,
+        blank=True,
+        help_text="Skill names explicitly denied (used only when allowlist is empty).",
+    )
+
+    class Meta:
+        indexes = [
+            models.Index(fields=["user"]),
+        ]
+
+    def __str__(self):
+        return f"Skill config for {self.user_id}"
+
+    def is_skill_allowed(self, skill_name: str) -> bool:
+        """Return whether *skill_name* is permitted by this configuration."""
+        if self.allowlist:
+            return skill_name in self.allowlist
+        return skill_name not in self.denylist
 
 
 class AssistantChatMessage(BigAutoFieldMixin, CreatedAndUpdatedOnMixin, models.Model):

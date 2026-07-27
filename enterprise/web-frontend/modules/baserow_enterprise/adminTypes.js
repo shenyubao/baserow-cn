@@ -114,3 +114,26 @@ export class DataScannerType extends EnterpriseAdminType {
     ]
   }
 }
+
+export class SkillsAdminType extends EnterpriseAdminType {
+  static getType() {
+    return 'skills'
+  }
+
+  getIconClass() {
+    return 'iconoir-brain'
+  }
+
+  getName() {
+    const { $i18n } = this.app
+    return $i18n.t('adminType.Skills')
+  }
+
+  getRouteName() {
+    return 'admin-skills'
+  }
+
+  getOrder() {
+    return 130
+  }
+}
