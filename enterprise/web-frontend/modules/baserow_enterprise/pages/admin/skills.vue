@@ -36,7 +36,9 @@
           </div>
           <div class="skills-admin__item-status">
             <template v-if="config.allowlist.length">
-              <span class="skills-admin__status skills-admin__status--allowlist">
+              <span
+                class="skills-admin__status skills-admin__status--allowlist"
+              >
                 {{ $t('skills.allowlistLabel') }}
               </span>
               <span class="skills-admin__status-list">
@@ -70,11 +72,7 @@
             </template>
           </div>
           <div class="skills-admin__actions">
-            <Button
-              type="primary"
-              size="small"
-              @click="openEdit(config)"
-            >
+            <Button type="primary" size="small" @click="openEdit(config)">
               {{ $t('skills.edit') }}
             </Button>
           </div>

@@ -575,16 +575,20 @@ jobs:
           EXTRA_VITEST_PARAMS: --shard=${{ matrix.shard }}/${{ strategy.job-total }} --reporter=default --reporter=junit --outputFile=./reports/junit.xml
         run: |
           mkdir -p reports
+          container_name="webfrontend_test_${{ github.run_id }}_${{ github.run_attempt }}_${{ matrix.shard }}"
+          cleanup() {
+            docker rm -f "$container_name" >/dev/null 2>&1 || true
+          }
+          trap cleanup EXIT
           set -o pipefail
           set +e
           docker run \
-            --name=webfrontend_test \
+            --name="$container_name" \
             -e EXTRA_VITEST_PARAMS="$EXTRA_VITEST_PARAMS" \
             ${{ needs.build-frontend.outputs.image }} ci-test | tee reports/stdout.txt
           test_exit_code="${PIPESTATUS[0]}"
           set -e
-          docker cp webfrontend_test:/baserow/web-frontend/reports/junit.xml ./reports || true
-          docker rm webfrontend_test
+          docker cp "$container_name":/baserow/web-frontend/reports/junit.xml ./reports || true
           exit "$test_exit_code"
 
       - name: Upload test reports

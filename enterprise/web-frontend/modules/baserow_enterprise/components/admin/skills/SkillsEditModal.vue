@@ -105,12 +105,7 @@
       >
         {{ $t('skills.cancel') }}
       </Button>
-      <Button
-        type="primary"
-        size="large"
-        :loading="loading"
-        @click="save()"
-      >
+      <Button type="primary" size="large" :loading="loading" @click="save()">
         {{ $t('skills.save') }}
       </Button>
     </div>
