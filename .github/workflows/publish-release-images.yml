@@ -29,7 +29,7 @@ env:
 jobs:
   build-components:
     name: Build components (${{ matrix.arch }})
-    runs-on: self-hosted
+    runs-on: ubuntu-latest
     permissions:
       contents: read
       packages: write
@@ -91,7 +91,7 @@ jobs:
   build-all-in-one:
     name: Build all-in-one (${{ matrix.arch }})
     needs: build-components
-    runs-on: self-hosted
+    runs-on: ubuntu-latest
     permissions:
       contents: read
       packages: write
@@ -142,7 +142,7 @@ jobs:
   publish:
     name: Publish ${{ github.event_name == 'workflow_dispatch' && inputs.image_tag || github.ref_name }}
     needs: build-all-in-one
-    runs-on: self-hosted
+    runs-on: ubuntu-latest
     permissions:
       contents: read
       packages: read

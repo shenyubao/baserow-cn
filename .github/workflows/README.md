@@ -4,9 +4,8 @@
 
 **File:** `publish-release-images.yml`
 
-The workflow builds the backend, web frontend, and all-in-one images on the
-repository self-hosted runner (`self-hosted`, Linux/X64). ARM64 images are
-built via QEMU/buildx on that same runner. It stores temporary
+The workflow builds the backend, web frontend, and all-in-one images on GitHub's
+hosted `ubuntu-latest` runners. ARM64 images are built via QEMU/buildx. It stores temporary
 architecture-specific images in GHCR, then publishes multi-platform manifests
 to Docker Hub.
 
