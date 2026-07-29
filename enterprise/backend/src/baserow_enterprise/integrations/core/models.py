@@ -6,6 +6,11 @@ from baserow.core.services.models import Service
 
 CORE_CODE_SERVICE_CODE_MAX_LENGTH = 4096
 
+CORE_CODE_SERVICE_LANGUAGES = (
+    ("javascript", "JavaScript"),
+    ("python", "Python"),
+)
+
 
 class CoreCodeService(Service):
     """
@@ -17,6 +22,15 @@ class CoreCodeService(Service):
         help_text="The code to execute.",
         max_length=CORE_CODE_SERVICE_CODE_MAX_LENGTH,
         validators=[MaxLengthValidator(CORE_CODE_SERVICE_CODE_MAX_LENGTH)],
+    )
+    code_language = models.CharField(
+        max_length=20,
+        choices=CORE_CODE_SERVICE_LANGUAGES,
+        default="javascript",
+        # ZDM: db_default keeps the column backwards compatible with the
+        # previous application version during deployment.
+        db_default="javascript",
+        help_text="The language of the code to execute.",
     )
 
 

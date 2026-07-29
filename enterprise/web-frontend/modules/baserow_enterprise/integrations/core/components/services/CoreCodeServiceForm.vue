@@ -73,10 +73,31 @@
     >
       <CodeEditor
         v-model="v$.values.code.$model"
-        language="javascript"
+        :language="values.code_language"
         :placeholder="$t('coreCodeServiceForm.codePlaceholder')"
         :modal-title="$t('coreCodeServiceForm.codeLabel')"
       />
+    </FormGroup>
+    <FormGroup
+      small-label
+      :label="$t('coreCodeServiceForm.languageLabel')"
+      :helper-text="$t('coreCodeServiceForm.languageHelperText')"
+      class="margin-bottom-2"
+    >
+      <Dropdown
+        v-model="values.code_language"
+        :show-search="false"
+        fixed-items
+      >
+        <DropdownItem
+          v-for="language in languages"
+          :key="language.value"
+          :name="language.name"
+          :value="language.value"
+        >
+          {{ language.name }}
+        </DropdownItem>
+      </Dropdown>
     </FormGroup>
   </form>
 </template>
@@ -85,6 +106,8 @@
 import form from '@baserow/modules/core/mixins/form'
 import InjectedFormulaInput from '@baserow/modules/core/components/formula/InjectedFormulaInput'
 import CodeEditor from '@baserow/modules/core/components/CodeEditor.vue'
+import Dropdown from '@baserow/modules/core/components/Dropdown.vue'
+import DropdownItem from '@baserow/modules/core/components/DropdownItem.vue'
 import { useVuelidate } from '@vuelidate/core'
 import { helpers, maxLength, required } from '@vuelidate/validators'
 import { uuid } from '@baserow/modules/core/utils/string'
@@ -95,6 +118,8 @@ export default {
   name: 'CoreCodeServiceForm',
   components: {
     CodeEditor,
+    Dropdown,
+    DropdownItem,
     InjectedFormulaInput,
   },
   mixins: [form],
@@ -114,10 +139,15 @@ export default {
   },
   data() {
     return {
-      allowedValues: ['code', 'injections'],
+      allowedValues: ['code', 'injections', 'code_language'],
+      languages: [
+        { value: 'javascript', name: this.$t('coreCodeServiceForm.languageJavaScript') },
+        { value: 'python', name: this.$t('coreCodeServiceForm.languagePython') },
+      ],
       values: {
         code: '',
         injections: [],
+        code_language: 'javascript',
       },
     }
   },

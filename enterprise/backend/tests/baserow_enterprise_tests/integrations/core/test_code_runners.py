@@ -19,6 +19,7 @@ from baserow.core.code_runner.registries import (
 )
 from baserow_enterprise.apps import register_code_runner_features
 from baserow_enterprise.code_runner.code_runner_types import (
+    WasmtimePythonCodeRunnerType,
     WasmtimeQuickJSCodeRunnerType,
 )
 
@@ -26,11 +27,17 @@ wasmtime_executable = os.environ.get(
     "BASEROW_ENTERPRISE_CODE_RUNNER_WASMTIME_EXECUTABLE"
 )
 quickjs_wasm_path = os.environ.get("BASEROW_ENTERPRISE_CODE_RUNNER_QUICKJS_WASM_PATH")
+python_wasm_path = os.environ.get("BASEROW_ENTERPRISE_CODE_RUNNER_PYTHON_WASM_PATH")
 runtime_variables_are_configured = (
     wasmtime_executable
     and (Path(wasmtime_executable).is_file() or which(wasmtime_executable))
     and quickjs_wasm_path
     and Path(quickjs_wasm_path).is_file()
+)
+python_runtime_variables_are_configured = (
+    runtime_variables_are_configured
+    and python_wasm_path
+    and Path(python_wasm_path).is_file()
 )
 
 
@@ -739,3 +746,114 @@ function main() {
     # surrounding main() returns synchronously — but it must NEVER be
     # "loaded".
     assert "loaded" not in result.values()
+
+
+def test_wasmtime_python_code_runner_requires_python_wasm_path():
+    with override_settings(ENTERPRISE_CODE_RUNNER_PYTHON_WASM_PATH=""):
+        with pytest.raises(CodeRunnerImproperlyConfigured):
+            WasmtimePythonCodeRunnerType().run({}, "def main(): return {}")
+
+
+def test_wasmtime_python_code_runner_rejects_non_object_result(monkeypatch):
+    popen = subprocess.Popen
+
+    def fake_popen(command, **kwargs):
+        return popen(
+            [
+                sys.executable,
+                "-c",
+                "import sys; sys.stdin.read(); sys.stdout.write('{\"result\": 1}')",
+            ],
+            **kwargs,
+        )
+
+    monkeypatch.setattr(subprocess, "Popen", fake_popen)
+
+    with override_settings(ENTERPRISE_CODE_RUNNER_PYTHON_WASM_PATH="/runtime/python.wasm"):
+        with pytest.raises(CodeRunnerResultError):
+            WasmtimePythonCodeRunnerType().run({}, "def main(): return {}")
+
+
+def test_wasmtime_python_code_runner_type_is_registered(
+    mutable_builder_workflow_action_registry,
+    mutable_automation_node_type_registry,
+    mutable_service_type_registry,
+    mutable_code_runner_type_registry,
+):
+    unregister_code_runner_features(
+        mutable_builder_workflow_action_registry,
+        mutable_automation_node_type_registry,
+        mutable_service_type_registry,
+        mutable_code_runner_type_registry,
+    )
+
+    with override_settings(ENTERPRISE_CODE_RUNNER_DEFAULT_TYPE="wasmtime_quickjs"):
+        register_code_runner_features()
+
+    assert isinstance(
+        mutable_code_runner_type_registry.get("wasmtime_python"),
+        WasmtimePythonCodeRunnerType,
+    )
+
+
+@pytest.mark.skipif(
+    not python_runtime_variables_are_configured,
+    reason="Python code runner runtime environment variables are not configured.",
+)
+def test_wasmtime_python_code_runner_executes_real_python():
+    runner = WasmtimePythonCodeRunnerType(
+        wasmtime_executable=os.environ[
+            "BASEROW_ENTERPRISE_CODE_RUNNER_WASMTIME_EXECUTABLE"
+        ],
+        python_wasm_path=os.environ[
+            "BASEROW_ENTERPRISE_CODE_RUNNER_PYTHON_WASM_PATH"
+        ],
+    )
+
+    result = runner.run(
+        {"value": 21},
+        "def main(context):\n    return {\"newValue\": context[\"value\"] * 2}\n",
+    )
+
+    assert result == {"newValue": 42}
+
+
+@pytest.mark.skipif(
+    not python_runtime_variables_are_configured,
+    reason="Python code runner runtime environment variables are not configured.",
+)
+def test_wasmtime_python_code_runner_removes_host_modules():
+    """
+    Verify the dangerous host-capability modules (os, subprocess, socket,
+    importlib) are not importable from user code. As with the JS runner, the
+    real boundary is wasmtime + WASI (no --dir/--env/network), but dropping
+    these modules removes the obvious escape hatches.
+    """
+
+    runner = WasmtimePythonCodeRunnerType(
+        wasmtime_executable=os.environ[
+            "BASEROW_ENTERPRISE_CODE_RUNNER_WASMTIME_EXECUTABLE"
+        ],
+        python_wasm_path=os.environ[
+            "BASEROW_ENTERPRISE_CODE_RUNNER_PYTHON_WASM_PATH"
+        ],
+    )
+
+    result = runner.run(
+        {},
+        "def main():\n"
+        "    import sys\n"
+        "    return {\n"
+        "        \"os\": \"os\" in sys.modules,\n"
+        "        \"subprocess\": \"subprocess\" in sys.modules,\n"
+        "        \"socket\": \"socket\" in sys.modules,\n"
+        "        \"importlib\": \"importlib\" in sys.modules,\n"
+        "    }\n",
+    )
+
+    assert result == {
+        "os": False,
+        "subprocess": False,
+        "socket": False,
+        "importlib": False,
+    }

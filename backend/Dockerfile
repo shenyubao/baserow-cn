@@ -99,12 +99,31 @@ RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
 
 
 # =============================================================================
+# Builder for CPython WASI runtime
+#
+# Uses the self-contained CPython wasm32-wasi build vendored in
+# backend/docker/python-3.12.0.wasm (sha256 verified against the upstream
+# vmware-labs release). Vendoring is required because the runner must
+# launch the wasm with no --dir/--env mounts (zero host-I/O security model,
+# shared with the JS runner), and the upstream release only provides a
+# self-contained wasm as a single 26 MB artifact on a CDN that is unreliable
+# for large downloads from CI. Cross-compiling CPython from source inside
+# Docker would be a multi-GB / multi-minute build for marginal benefit.
+# wasm32 is architecture independent at the wasm level, so no TARGETARCH
+# branching is needed.
+# =============================================================================
+FROM scratch AS python-wasi-builder
+COPY docker/python-3.12.0.wasm /usr/local/lib/baserow/python.wasm
+
+
+# =============================================================================
 # Local/export target for code runner artifacts
 # =============================================================================
 FROM scratch AS code-runner-artifacts
 
 COPY --from=wasmtime-builder /usr/local/bin/wasmtime /bin/wasmtime
 COPY --from=quickjs-wasi-builder /usr/local/lib/baserow/qjs.wasm /lib/baserow/qjs.wasm
+COPY --from=python-wasi-builder /usr/local/lib/baserow/python.wasm /lib/baserow/python.wasm
 
 
 # =============================================================================
@@ -286,6 +305,7 @@ COPY --from=tool-builder /usr/local/bin/su-exec /usr/local/bin/su-exec
 COPY --from=tool-builder /usr/bin/tini /usr/bin/tini
 COPY --from=wasmtime-builder /usr/local/bin/wasmtime /usr/local/bin/wasmtime
 COPY --from=quickjs-wasi-builder /usr/local/lib/baserow/qjs.wasm /usr/local/lib/baserow/qjs.wasm
+COPY --from=python-wasi-builder /usr/local/lib/baserow/python.wasm /usr/local/lib/baserow/python.wasm
 # hadolint ignore=DL3022
 COPY --from=ghcr.io/astral-sh/uv:0.9.26 /uv /uvx /bin/
 
@@ -363,6 +383,7 @@ COPY --from=tool-builder /usr/bin/tini /usr/bin/tini
 COPY --from=tool-builder /usr/bin/dos2unix /usr/local/bin/dos2unix
 COPY --from=wasmtime-builder /usr/local/bin/wasmtime /usr/local/bin/wasmtime
 COPY --from=quickjs-wasi-builder /usr/local/lib/baserow/qjs.wasm /usr/local/lib/baserow/qjs.wasm
+COPY --from=python-wasi-builder /usr/local/lib/baserow/python.wasm /usr/local/lib/baserow/python.wasm
 # hadolint ignore=DL3022
 COPY --from=ghcr.io/astral-sh/uv:0.9.26 /uv /uvx /bin/
 
@@ -450,6 +471,7 @@ COPY --from=tool-builder /usr/local/bin/su-exec /usr/local/bin/su-exec
 COPY --from=tool-builder /usr/bin/tini /usr/bin/tini
 COPY --from=wasmtime-builder /usr/local/bin/wasmtime /usr/local/bin/wasmtime
 COPY --from=quickjs-wasi-builder /usr/local/lib/baserow/qjs.wasm /usr/local/lib/baserow/qjs.wasm
+COPY --from=python-wasi-builder /usr/local/lib/baserow/python.wasm /usr/local/lib/baserow/python.wasm
 
 RUN mkdir -p /baserow/media && chown -R $UID:$GID /baserow/
 

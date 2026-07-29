@@ -22,11 +22,13 @@ def register_code_runner_features():
         CoreCodeActionType,
     )
     from baserow_enterprise.code_runner.code_runner_types import (
+        WasmtimePythonCodeRunnerType,
         WasmtimeQuickJSCodeRunnerType,
     )
     from baserow_enterprise.integrations.core.service_types import CoreCodeServiceType
 
     code_runner_type_registry.register(WasmtimeQuickJSCodeRunnerType())
+    code_runner_type_registry.register(WasmtimePythonCodeRunnerType())
     service_type_registry.register(CoreCodeServiceType())
     builder_workflow_action_type_registry.register(CoreCodeActionType())
     automation_node_type_registry.register(CoreCodeNodeType())

@@ -158,6 +158,33 @@ def test_core_code_service_type_dispatch_maps_result_errors(
         service.get_type().dispatch(service, FakeDispatchContext())
 
 
+def test_core_code_service_type_dispatch_routes_runner_by_language(
+    enterprise_data_fixture, monkeypatch, code_runner_registered
+):
+    captured = {}
+
+    def fake_get_code_runner(runner_type=None):
+        captured["runner_type"] = runner_type
+        return FakeCodeRunnerType()
+
+    monkeypatch.setattr(
+        "baserow_enterprise.integrations.core.service_types.get_code_runner",
+        fake_get_code_runner,
+    )
+
+    python_service = enterprise_data_fixture.create_enterprise_core_code_service(
+        code="def main(context): return {}", code_language="python"
+    )
+    python_service.get_type().dispatch(python_service, FakeDispatchContext())
+    assert captured["runner_type"] == "wasmtime_python"
+
+    js_service = enterprise_data_fixture.create_enterprise_core_code_service(
+        code="function main() { return {} }", code_language="javascript"
+    )
+    js_service.get_type().dispatch(js_service, FakeDispatchContext())
+    assert captured["runner_type"] == "wasmtime_quickjs"
+
+
 def test_core_code_workflow_action_dispatch_returns_formula_used_public_result(
     api_client, enterprise_data_fixture, monkeypatch, code_runner_registered
 ):

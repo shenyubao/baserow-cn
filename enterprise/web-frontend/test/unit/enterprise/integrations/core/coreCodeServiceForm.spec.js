@@ -81,4 +81,11 @@ describe('Core code service form', () => {
       `error.maxLength:${CORE_CODE_SERVICE_CODE_MAX_LENGTH}`
     )
   })
+
+  test('includes code_language as an allowed value defaulting to javascript', async () => {
+    const wrapper = await mountComponent()
+
+    expect(wrapper.vm.allowedValues).toContain('code_language')
+    expect(wrapper.vm.values.code_language).toBe('javascript')
+  })
 })

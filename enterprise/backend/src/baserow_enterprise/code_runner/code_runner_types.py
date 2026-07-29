@@ -406,3 +406,306 @@ try {
   _stdOutPuts(JSON.stringify({ error: String(error && error.message || error) }) + "\\n");
 }
 """.strip()
+
+
+class WasmtimePythonCodeRunnerType(CodeRunnerType):
+    """
+    Runs user Python in a CPython WASI module launched by wasmtime.
+
+    The security model is identical to WasmtimeQuickJSCodeRunnerType: the guest
+    is launched with no --dir, no --env, and no inherit-network/env capabilities,
+    so user code has no host I/O surface. CPython is heavier than QuickJS, so the
+    default memory floor is higher (its minimum linear memory already exceeds
+    8 MiB); we keep a 32 MiB default to avoid instantiate failures.
+    """
+
+    type = "wasmtime_python"
+    output_size_limit_bytes = 1024 * 1024
+    fuel_exhausted_error_message = "The code instruction limit was reached."
+    memory_or_stack_limit_error_message = (
+        "The code exceeded the runtime memory or stack limit."
+    )
+    wasm_trap_error_message = "The code stopped because of a runtime execution error."
+
+    def __init__(
+        self,
+        wasmtime_executable: str | None = None,
+        python_wasm_path: str | None = None,
+        timeout_seconds: int | None = None,
+        memory_limit_bytes: int | None = None,
+        fuel_limit: int | None = None,
+        output_size_limit_bytes: int | None = None,
+    ):
+        self.wasmtime_executable = wasmtime_executable or getattr(
+            settings,
+            "ENTERPRISE_CODE_RUNNER_WASMTIME_EXECUTABLE",
+            "wasmtime",
+        )
+        self.python_wasm_path = python_wasm_path or getattr(
+            settings,
+            "ENTERPRISE_CODE_RUNNER_PYTHON_WASM_PATH",
+            "",
+        )
+        self.timeout_seconds = timeout_seconds or getattr(
+            settings,
+            "ENTERPRISE_CODE_RUNNER_TIMEOUT_SECONDS",
+            5,
+        )
+        self.memory_limit_bytes = memory_limit_bytes or getattr(
+            settings,
+            "ENTERPRISE_CODE_RUNNER_MEMORY_LIMIT_BYTES",
+            32 * 1024 * 1024,
+        )
+        self.fuel_limit = (
+            fuel_limit
+            if fuel_limit is not None
+            else getattr(settings, "ENTERPRISE_CODE_RUNNER_FUEL_LIMIT", 1_000_000_000)
+        )
+        self.output_size_limit_bytes = (
+            output_size_limit_bytes or self.output_size_limit_bytes
+        )
+
+    def run(self, context_data: dict[str, Any], code: str) -> dict[str, Any]:
+        if not self.python_wasm_path:
+            raise CodeRunnerImproperlyConfigured(
+                "The Python WASM runtime path is not configured."
+            )
+
+        completed_process = self._run_process(context_data, code)
+
+        try:
+            payload = json.loads(completed_process.stdout)
+        except json.JSONDecodeError as exc:
+            raise CodeRunnerExecutionError(
+                "The code returned an invalid response."
+            ) from exc
+
+        if "error" in payload:
+            raise CodeRunnerExecutionError(f"Code execution failed: {payload['error']}")
+
+        result = payload.get("result")
+        if not isinstance(result, dict):
+            raise CodeRunnerResultError("The code must return an object.")
+
+        self._validate_result(result)
+
+        return result
+
+    def _validate_result(self, value: Any) -> None:
+        # Same msgpack range guard as the JS runner: Channels Redis serializes
+        # websocket payloads with msgpack, which only encodes 64-bit ints.
+        if isinstance(value, bool):
+            return
+
+        if isinstance(value, int):
+            if value < _MSGPACK_MIN_INTEGER or value > _MSGPACK_MAX_INTEGER:
+                raise CodeRunnerResultError(
+                    "The code returned an integer outside the supported range."
+                )
+            return
+
+        if isinstance(value, dict):
+            for child_value in value.values():
+                self._validate_result(child_value)
+            return
+
+        if isinstance(value, list):
+            for child_value in value:
+                self._validate_result(child_value)
+
+    def _run_process(
+        self, context_data: dict[str, Any], code: str
+    ) -> subprocess.CompletedProcess:
+        command = [
+            self.wasmtime_executable,
+            "run",
+            "-W",
+            f"timeout={self.timeout_seconds}s",
+            "-W",
+            f"max-memory-size={self.memory_limit_bytes}",
+            "-W",
+            "trap-on-grow-failure=true",
+        ]
+        if self.fuel_limit > 0:
+            command.extend(["-W", f"fuel={self.fuel_limit}"])
+
+        command.extend([self.python_wasm_path, "-I", "-c", self._runner_source()])
+
+        payload = json.dumps({"context": context_data, "code": code})
+
+        try:
+            completed_process = self._communicate_with_output_limit(command, payload)
+        except subprocess.TimeoutExpired as exc:
+            raise CodeRunnerExecutionError("The code timed out.") from exc
+        except subprocess.CalledProcessError as exc:
+            message = exc.stderr.strip() or exc.stdout.strip() or str(exc)
+            raise CodeRunnerExecutionError(
+                self._format_process_error_message(message)
+            ) from exc
+        except OSError as exc:
+            raise CodeRunnerExecutionError(
+                self._format_process_error_message(str(exc))
+            ) from exc
+
+        if completed_process.returncode != 0:
+            message = (
+                completed_process.stderr.strip()
+                or completed_process.stdout.strip()
+                or f"Command returned non-zero exit status {completed_process.returncode}."
+            )
+            raise CodeRunnerExecutionError(self._format_process_error_message(message))
+
+        return completed_process
+
+    def _format_process_error_message(self, message: str) -> str:
+        if self._is_fuel_exhausted_error(message):
+            return self.fuel_exhausted_error_message
+
+        if self._is_memory_or_stack_limit_error(message):
+            return self.memory_or_stack_limit_error_message
+
+        if self._is_wasm_trap_error(message):
+            return self.wasm_trap_error_message
+
+        return self._sanitize_process_error_message(message)
+
+    def _is_fuel_exhausted_error(self, message: str) -> bool:
+        return "all fuel consumed" in message.lower()
+
+    def _is_memory_or_stack_limit_error(self, message: str) -> bool:
+        lower_message = message.lower()
+        return (
+            "memory fault at wasm address" in lower_message
+            or "out of bounds memory access" in lower_message
+        )
+
+    def _is_wasm_trap_error(self, message: str) -> bool:
+        return "wasm trap:" in message.lower()
+
+    def _sanitize_process_error_message(self, message: str) -> str:
+        for path in (self.wasmtime_executable, self.python_wasm_path):
+            if path and os.path.sep in path:
+                message = message.replace(path, os.path.basename(path))
+        return message
+
+    def _communicate_with_output_limit(
+        self, command: list[str], payload: str
+    ) -> subprocess.CompletedProcess:
+        process = subprocess.Popen(  # noqa: S603
+            command,
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+        )
+
+        try:
+            deadline = time.monotonic() + self.timeout_seconds
+            self._write_process_input(process, payload, deadline)
+            stdout, stderr = self._read_bounded_process_output(process, deadline)
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise subprocess.TimeoutExpired(process.args, self.timeout_seconds)
+            return subprocess.CompletedProcess(
+                command,
+                process.wait(timeout=remaining),
+                stdout=stdout.decode(errors="replace"),
+                stderr=stderr.decode(errors="replace"),
+            )
+        except Exception:
+            if process.poll() is None:
+                process.kill()
+                process.wait()
+            raise
+
+    def _write_process_input(
+        self, process: subprocess.Popen, payload: str, deadline: float
+    ) -> None:
+        if process.stdin is None:
+            raise CodeRunnerExecutionError("The code stdin pipe was not created.")
+
+        selector = selectors.DefaultSelector()
+        stdin_fd = process.stdin.fileno()
+        os.set_blocking(stdin_fd, False)
+        selector.register(process.stdin, selectors.EVENT_WRITE)
+
+        data = payload.encode()
+        written = 0
+
+        try:
+            while written < len(data):
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    raise subprocess.TimeoutExpired(process.args, self.timeout_seconds)
+                for _, _ in selector.select(timeout=remaining):
+                    try:
+                        written += os.write(stdin_fd, data[written:])
+                    except BlockingIOError:
+                        continue
+                    except BrokenPipeError:
+                        return
+        finally:
+            selector.unregister(process.stdin)
+            try:
+                process.stdin.close()
+            except BrokenPipeError:
+                pass
+
+    def _read_bounded_process_output(
+        self, process: subprocess.Popen, deadline: float
+    ) -> tuple[bytes, bytes]:
+        if process.stdout is None or process.stderr is None:
+            raise CodeRunnerExecutionError("The code output pipes were not created.")
+
+        selector = selectors.DefaultSelector()
+        streams = {
+            process.stdout: bytearray(),
+            process.stderr: bytearray(),
+        }
+        for stream in streams:
+            os.set_blocking(stream.fileno(), False)
+            selector.register(stream, selectors.EVENT_READ)
+
+        while selector.get_map():
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise subprocess.TimeoutExpired(process.args, self.timeout_seconds)
+            for key, _ in selector.select(timeout=remaining):
+                stream = key.fileobj
+                chunk = stream.read(8192)
+                if not chunk:
+                    selector.unregister(stream)
+                    continue
+                output = streams[stream]
+                output.extend(chunk)
+                if len(output) > self.output_size_limit_bytes:
+                    raise CodeRunnerExecutionError("The code produced too much output.")
+
+        return bytes(streams[process.stdout]), bytes(streams[process.stderr])
+
+    def _runner_source(self) -> str:
+        """
+        Read the JSON payload from stdin, exec the user code, call
+        ``main(context)``, and write ``{"result": ...}`` to stdout.
+
+        Defense in depth: the dangerous host-capability modules
+        (os, subprocess, socket, importlib) are removed from sys.modules before
+        the user code runs. As with the JS runner, wasmtime + WASI is the real
+        isolation boundary — user code has no --dir/--env/network capability
+        regardless — but dropping these modules removes the obvious escape hatches.
+        """
+        return (
+            "import sys, json\n"
+            "for _m in ('os', 'subprocess', 'socket', 'importlib'):\n"
+            "    sys.modules.pop(_m, None)\n"
+            "try:\n"
+            "    _payload = json.loads(sys.stdin.read())\n"
+            "    _ns = {}\n"
+            "    exec(_payload['code'], _ns)\n"
+            "    _main = _ns.get('main')\n"
+            "    if not callable(_main):\n"
+            "        raise RuntimeError('The code must define a main function.')\n"
+            "    _result = _main(_payload['context'])\n"
+            "    sys.stdout.write(json.dumps({'result': _result}) + '\\n')\n"
+            "except Exception as _e:\n"
+            "    sys.stdout.write(json.dumps({'error': str(_e)}) + '\\n')\n"
+        )
