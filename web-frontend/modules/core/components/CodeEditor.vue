@@ -50,7 +50,7 @@ export default {
     language: {
       type: String,
       default: 'javascript',
-      validator: (value) => ['javascript', 'css'].includes(value),
+      validator: (value) => ['javascript', 'css', 'python'].includes(value),
     },
     modelValue: {
       type: String,
@@ -93,9 +93,12 @@ export default {
     const { default: javascript } =
       await import('highlight.js/lib/languages/javascript')
     const { default: css } = await import('highlight.js/lib/languages/css')
+    const { default: python } =
+      await import('highlight.js/lib/languages/python')
 
     lowlight.register('javascript', javascript)
     lowlight.register('css', css)
+    lowlight.register('python', python)
 
     this.lowlight = lowlight
     this.LockedCodeBlockLowlight = CodeBlockLowlight.extend({

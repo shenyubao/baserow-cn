@@ -1,0 +1,9 @@
+{
+    "type": "feature",
+    "message": "Adds Python support to the automation and builder code nodes, executing snippets in a CPython WASI module under wasmtime with the same zero host-I/O isolation as the existing JavaScript runner.",
+    "issue_origin": "",
+    "issue_number": null,
+    "domain": "automation",
+    "bullet_points": [],
+    "created_at": "2026-07-29"
+}

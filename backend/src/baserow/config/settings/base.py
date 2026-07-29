@@ -1720,3 +1720,21 @@ BASEROW_CLOUDFLARE_TURNSTILE_SECRET_KEY = os.getenv(
 BASEROW_REALTIME_REPLAY_MAX_EVENTS = int(
     os.getenv("BASEROW_REALTIME_REPLAY_MAX_EVENTS", 200)
 )
+
+# Maps a code service language to the registered code runner type used to
+# execute it. The wasm paths for each runner are configured separately via the
+# BASEROW_ENTERPRISE_CODE_RUNNER_*_WASM_PATH environment variables.
+ENTERPRISE_CODE_RUNNER_TYPE_BY_LANGUAGE = {
+    "javascript": "wasmtime_quickjs",
+    "python": "wasmtime_python",
+}
+
+# Wasmtime binary and Python WASI runtime used by the Python code runner. Both
+# can be overridden via environment variables (BASE_DIR-relative or absolute).
+ENTERPRISE_CODE_RUNNER_WASMTIME_EXECUTABLE = os.getenv(
+    "BASEROW_ENTERPRISE_CODE_RUNNER_WASMTIME_EXECUTABLE", "wasmtime"
+)
+ENTERPRISE_CODE_RUNNER_PYTHON_WASM_PATH = os.getenv(
+    "BASEROW_ENTERPRISE_CODE_RUNNER_PYTHON_WASM_PATH",
+    "/usr/local/lib/baserow/python.wasm",
+)

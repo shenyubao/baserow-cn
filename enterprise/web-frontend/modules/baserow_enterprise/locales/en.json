@@ -22,13 +22,17 @@
   },
   "serviceType": {
     "coreCode": "Execute code",
-    "coreCodeDescription": "Runs arbitrary JavaScript code.",
+    "coreCodeDescription": "Runs arbitrary JavaScript or Python code.",
     "coreXLSFileReader": "Read an XLS file",
     "coreXLSFileReaderDescription": "Reads rows from an XLS or XLSX file.",
     "errorCodeMissing": "Missing code property",
     "errorXLSFileMissing": "Missing XLS file property"
   },
   "coreCodeServiceForm": {
+    "languageLabel": "Language",
+    "languageHelperText": "The language used to execute the code.",
+    "languageJavaScript": "JavaScript",
+    "languagePython": "Python",
     "codeLabel": "Code",
     "codeHelperText": "Baserow calls the main(context) function when the action runs. Use context to read injected values and return an object whose properties can be used by later actions.",
     "codePlaceholder": "Enter the code to execute",

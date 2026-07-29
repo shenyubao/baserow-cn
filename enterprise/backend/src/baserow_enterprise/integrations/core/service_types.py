@@ -3,6 +3,8 @@ from datetime import date, datetime, time
 from decimal import Decimal
 from typing import Any, Dict, Generator, List, Tuple
 
+from django.conf import settings
+
 from genson import SchemaBuilder
 from rest_framework import serializers
 
@@ -33,6 +35,7 @@ from baserow.core.services.types import DispatchResult, FormulaToResolve, Servic
 from baserow_enterprise.features import XLS_FILE_READER
 from baserow_enterprise.integrations.core.models import (
     CORE_CODE_SERVICE_CODE_MAX_LENGTH,
+    CORE_CODE_SERVICE_LANGUAGES,
     CoreCodeService,
     CoreCodeServiceInjection,
     CoreXLSFileReaderService,
@@ -44,13 +47,14 @@ class CoreCodeServiceType(CoreServiceType):
     type = "code"
     model_class = CoreCodeService
     dispatch_types = [DispatchTypes.ACTION]
-    allowed_fields = ["code"]
-    serializer_field_names = ["code", "injections"]
-    request_serializer_field_names = ["code", "injections"]
+    allowed_fields = ["code", "code_language"]
+    serializer_field_names = ["code", "injections", "code_language"]
+    request_serializer_field_names = ["code", "injections", "code_language"]
 
     class SerializedDict(ServiceDict):
         code: str
         injections: List[Dict[str, str]]
+        code_language: str
 
     def get_schema_name(self, service: CoreCodeService) -> str:
         return f"Code{service.id}Schema"
@@ -82,6 +86,14 @@ class CoreCodeServiceType(CoreServiceType):
                 help_text=CoreCodeService._meta.get_field("code").help_text,
                 allow_blank=True,
                 max_length=CORE_CODE_SERVICE_CODE_MAX_LENGTH,
+                required=False,
+            ),
+            "code_language": serializers.ChoiceField(
+                help_text=CoreCodeService._meta.get_field(
+                    "code_language"
+                ).help_text,
+                choices=CORE_CODE_SERVICE_LANGUAGES,
+                default="javascript",
                 required=False,
             ),
             "injections": CoreCodeServiceInjectionSerializer(
@@ -145,8 +157,11 @@ class CoreCodeServiceType(CoreServiceType):
         resolved_values: Dict[str, Any],
         dispatch_context: DispatchContext,
     ) -> Dict[str, Any]:
+        runner_type = settings.ENTERPRISE_CODE_RUNNER_TYPE_BY_LANGUAGE.get(
+            service.code_language
+        )
         try:
-            return get_code_runner().run(resolved_values, service.code)
+            return get_code_runner(runner_type).run(resolved_values, service.code)
         except CodeRunnerImproperlyConfigured as exc:
             raise ServiceImproperlyConfiguredDispatchException(str(exc)) from exc
         except CodeRunnerResultError as exc:
