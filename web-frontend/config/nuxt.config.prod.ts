@@ -17,6 +17,6 @@ export default {
   ...baseConfig,
   sourcemap: {
     server: true,
-    client: true,
+    client: false,
   },
 }

@@ -34,6 +34,8 @@
         on_demand
     }
 
+    encode zstd gzip
+
     @is_baserow_tool {
         expression `
             "{$BASEROW_PUBLIC_URL}".contains({http.request.host}) ||
