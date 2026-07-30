@@ -17,6 +17,14 @@ def setup(settings):
         value['engine'] = 'some custom engine'
     """
 
+    settings_module = os.environ.get("DJANGO_SETTINGS_MODULE", "")
+    if settings_module.endswith(".test"):
+        default_python_runner_secret = "test_hardcoded_secret_key"
+    elif settings_module.endswith(".dev"):
+        default_python_runner_secret = "dev_hardcoded_secret_key"
+    else:
+        default_python_runner_secret = os.environ.get("SECRET_KEY", "")
+
     settings.BASEROW_ENTERPRISE_USER_SOURCE_COUNTING_TASK_INTERVAL_MINUTES = int(
         os.getenv("BASEROW_ENTERPRISE_USER_SOURCE_COUNTING_TASK_INTERVAL_MINUTES", "")
         or 15
@@ -106,7 +114,7 @@ def setup(settings):
     ) or "http://python-runner:8080"
     settings.ENTERPRISE_PYTHON_RUNNER_SHARED_SECRET = os.getenv(
         "BASEROW_ENTERPRISE_PYTHON_RUNNER_SHARED_SECRET", ""
-    ) or settings.SECRET_KEY
+    ) or default_python_runner_secret
     _python_runner_encryption_keys = [
         key.strip()
         for key in os.getenv(
@@ -114,9 +122,9 @@ def setup(settings):
         ).split(",")
         if key.strip()
     ]
-    if not _python_runner_encryption_keys:
+    if not _python_runner_encryption_keys and default_python_runner_secret:
         derived_key = hashlib.sha256(
-            f"{settings.SECRET_KEY}:python-runner-registry".encode()
+            f"{default_python_runner_secret}:python-runner-registry".encode()
         ).digest()
         _python_runner_encryption_keys = [
             base64.urlsafe_b64encode(derived_key).decode()
