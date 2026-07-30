@@ -2,6 +2,7 @@ import importlib.util
 import json
 import time
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -42,3 +43,48 @@ def test_hmac_authentication_rejects_replay(monkeypatch):
 
     assert server.verify_auth(headers, body) is True
     assert server.verify_auth(headers, body) is False
+
+
+def test_system_image_verification_uses_keyless_github_identity(monkeypatch):
+    calls = []
+    digest = "sha256:" + "a" * 64
+    canonical = f"example/python@{digest}"
+
+    def fake_docker(*args, **kwargs):
+        calls.append(args)
+        if args[:2] == ("image", "inspect"):
+            return SimpleNamespace(
+                stdout=json.dumps([{"RepoDigests": [canonical]}]).encode(),
+                stderr=b"",
+                returncode=0,
+            )
+        if "--entrypoint" in args:
+            return SimpleNamespace(
+                stdout=b"Python 3.14.0\n", stderr=b"", returncode=0
+            )
+        return SimpleNamespace(stdout=b"", stderr=b"", returncode=0)
+
+    monkeypatch.setattr(server, "docker", fake_docker)
+    monkeypatch.setattr(server, "SYSTEM_IMAGE_COSIGN_KEY", "")
+
+    result = server.verify_image(
+        {
+            "repository": "example/python",
+            "tag": "base",
+            "python_executable": "/usr/local/bin/python",
+            "is_system": True,
+        }
+    )
+
+    assert result == {"digest": digest, "python_version": "Python 3.14.0"}
+    assert (
+        "run",
+        "--rm",
+        "gcr.io/projectsigstore/cosign",
+        "verify",
+        "--certificate-identity-regexp",
+        server.SYSTEM_IMAGE_CERTIFICATE_IDENTITY_REGEXP,
+        "--certificate-oidc-issuer",
+        server.SYSTEM_IMAGE_CERTIFICATE_OIDC_ISSUER,
+        canonical,
+    ) in calls

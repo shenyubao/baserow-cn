@@ -14,6 +14,14 @@ PORT = int(os.environ.get("PYTHON_RUNNER_PORT", "8080"))
 MAX_CONCURRENCY = int(os.environ.get("PYTHON_RUNNER_MAX_CONCURRENCY", "4"))
 EGRESS_NETWORK = os.environ.get("PYTHON_RUNNER_EGRESS_NETWORK", "bridge")
 SYSTEM_IMAGE_COSIGN_KEY = os.environ.get("PYTHON_RUNNER_SYSTEM_IMAGE_COSIGN_KEY", "")
+SYSTEM_IMAGE_CERTIFICATE_IDENTITY_REGEXP = os.environ.get(
+    "PYTHON_RUNNER_SYSTEM_IMAGE_CERTIFICATE_IDENTITY_REGEXP",
+    r"https://github\.com/.+/.github/workflows/publish-release-images\.yml@refs/.+",
+)
+SYSTEM_IMAGE_CERTIFICATE_OIDC_ISSUER = os.environ.get(
+    "PYTHON_RUNNER_SYSTEM_IMAGE_CERTIFICATE_OIDC_ISSUER",
+    "https://token.actions.githubusercontent.com",
+)
 IMAGE_RE = re.compile(r"^[a-zA-Z0-9./:_-]+@sha256:[a-f0-9]{64}$")
 REPLAY_TTL = 300
 MAX_BODY = 2 * 1024 * 1024
@@ -175,14 +183,33 @@ def verify_image(payload):
     if not digests:
         raise ValueError("The registry did not return an immutable digest.")
     canonical = digests[0]
-    if payload.get("is_system") and not SYSTEM_IMAGE_COSIGN_KEY:
-        raise ValueError("System image signature verification is not configured.")
     if payload.get("is_system"):
-        docker(
-            "run", "--rm", "-v", f"{SYSTEM_IMAGE_COSIGN_KEY}:/key:ro",
-            "gcr.io/projectsigstore/cosign", "verify", "--key", "/key", canonical,
-            timeout=60,
-        )
+        cosign_command = ["run", "--rm"]
+        if SYSTEM_IMAGE_COSIGN_KEY:
+            cosign_command.extend(
+                [
+                    "-v",
+                    f"{SYSTEM_IMAGE_COSIGN_KEY}:/key:ro",
+                    "gcr.io/projectsigstore/cosign",
+                    "verify",
+                    "--key",
+                    "/key",
+                    canonical,
+                ]
+            )
+        else:
+            cosign_command.extend(
+                [
+                    "gcr.io/projectsigstore/cosign",
+                    "verify",
+                    "--certificate-identity-regexp",
+                    SYSTEM_IMAGE_CERTIFICATE_IDENTITY_REGEXP,
+                    "--certificate-oidc-issuer",
+                    SYSTEM_IMAGE_CERTIFICATE_OIDC_ISSUER,
+                    canonical,
+                ]
+            )
+        docker(*cosign_command, timeout=60)
     version = docker(
         "run", "--rm", "--entrypoint", payload["python_executable"],
         canonical, "--version", timeout=20
