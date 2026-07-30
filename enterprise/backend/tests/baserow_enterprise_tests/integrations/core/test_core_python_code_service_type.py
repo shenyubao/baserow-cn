@@ -1,9 +1,14 @@
+import uuid
+
 from django.test import override_settings
 
 import pytest
 from cryptography.fernet import Fernet
 
+from baserow.contrib.automation.action_scopes import WorkflowActionScopeType
+from baserow.contrib.automation.nodes.actions import UpdateAutomationNodeActionType
 from baserow.contrib.automation.nodes.tasks import dispatch_node_celery_task
+from baserow.core.action.handler import ActionHandler
 from baserow.test_utils.pytest_conftest import FakeDispatchContext
 from baserow_enterprise.apps import register_python_runner_features
 from baserow_enterprise.python_runner.crypto import (
@@ -82,6 +87,58 @@ def test_python_code_uses_existing_automation_queue():
     assert dispatch_node_celery_task.queue == "automation_workflow"
 
 
+@pytest.mark.undo_redo
+def test_python_runtime_image_is_serializable_in_node_update_action(
+    enterprise_data_fixture, python_runner_registered, settings
+):
+    settings.DEBUG = True
+    session_id = str(uuid.uuid4())
+    user = enterprise_data_fixture.create_user(session_id=session_id)
+    workspace = enterprise_data_fixture.create_workspace(user=user)
+    enterprise_data_fixture.enable_enterprise()
+    automation = enterprise_data_fixture.create_automation_application(
+        workspace=workspace
+    )
+    workflow = enterprise_data_fixture.create_automation_workflow(
+        user, automation=automation
+    )
+    original_image = PythonRuntimeImage.objects.create(
+        name="Original",
+        repository="example/python",
+        tag="original",
+    )
+    new_image = PythonRuntimeImage.objects.create(
+        name="New",
+        repository="example/python",
+        tag="new",
+    )
+    service = enterprise_data_fixture.create_enterprise_core_python_code_service(
+        runtime_image=original_image
+    )
+    node = enterprise_data_fixture.create_automation_node(
+        workflow=workflow,
+        type="python_code",
+        service=service,
+    )
+
+    UpdateAutomationNodeActionType.do(
+        user,
+        node.id,
+        {"service": {"runtime_image": new_image}},
+    )
+
+    service.refresh_from_db()
+    assert service.runtime_image == new_image
+
+    ActionHandler.undo(user, [WorkflowActionScopeType.value(workflow.id)], session_id)
+    service.refresh_from_db()
+    assert service.runtime_image == original_image
+
+    ActionHandler.redo(user, [WorkflowActionScopeType.value(workflow.id)], session_id)
+    service.refresh_from_db()
+    assert service.runtime_image == new_image
+
+
 def test_verified_runtime_image_digest_is_immutable():
     image = PythonRuntimeImage.objects.create(
         name="Base",
@@ -111,9 +168,7 @@ def test_registry_credentials_support_key_rotation():
     new_key = Fernet.generate_key().decode()
     with override_settings(ENTERPRISE_PYTHON_RUNNER_ENCRYPTION_KEYS=[old_key]):
         encrypted = encrypt_registry_secret("secret-token")
-    with override_settings(
-        ENTERPRISE_PYTHON_RUNNER_ENCRYPTION_KEYS=[new_key, old_key]
-    ):
+    with override_settings(ENTERPRISE_PYTHON_RUNNER_ENCRYPTION_KEYS=[new_key, old_key]):
         assert decrypt_registry_secret(encrypted) == "secret-token"
         rotated = encrypt_registry_secret(decrypt_registry_secret(encrypted))
     with override_settings(ENTERPRISE_PYTHON_RUNNER_ENCRYPTION_KEYS=[new_key]):

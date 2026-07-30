@@ -3,6 +3,8 @@ from datetime import date, datetime, time
 from decimal import Decimal
 from typing import Any, Dict, Generator, List, Tuple
 
+from django.contrib.auth.models import AbstractUser
+
 from genson import SchemaBuilder
 from rest_framework import serializers
 
@@ -239,7 +241,12 @@ class CorePythonCodeServiceType(CoreCodeServiceType):
     type = "python_code"
     model_class = CorePythonCodeService
     allowed_fields = ["code", "runtime_image", "runtime_image_ref"]
-    serializer_field_names = ["code", "runtime_image_id", "runtime_image_ref", "injections"]
+    serializer_field_names = [
+        "code",
+        "runtime_image_id",
+        "runtime_image_ref",
+        "injections",
+    ]
     request_serializer_field_names = ["code", "runtime_image_id", "injections"]
 
     class SerializedDict(ServiceDict):
@@ -296,6 +303,27 @@ class CorePythonCodeServiceType(CoreCodeServiceType):
                 ]
             )
 
+    def prepare_values(
+        self,
+        values: Dict[str, Any],
+        user: AbstractUser,
+        instance: Service | None = None,
+    ) -> Dict[str, Any]:
+        if "runtime_image_id" in values:
+            runtime_image_id = values.pop("runtime_image_id")
+            values["runtime_image"] = (
+                PythonRuntimeImage.objects.filter(id=runtime_image_id).first()
+                if runtime_image_id is not None
+                else None
+            )
+        return super().prepare_values(values, user, instance)
+
+    def export_prepared_values(self, instance: CorePythonCodeService) -> Dict[str, Any]:
+        values = super().export_prepared_values(instance)
+        values.pop("runtime_image", None)
+        values["runtime_image_id"] = instance.runtime_image_id
+        return values
+
     def dispatch_data(
         self,
         service: CorePythonCodeService,
@@ -337,8 +365,9 @@ class CorePythonCodeServiceType(CoreCodeServiceType):
         runtime_image_ref = serialized_values.pop("runtime_image_ref", "")
         serialized_values["runtime_image_ref"] = runtime_image_ref
         serialized_values["runtime_image"] = (
-            PythonRuntimeImage.objects.filter(digest=runtime_image_ref.rsplit("@", 1)[-1])
-            .first()
+            PythonRuntimeImage.objects.filter(
+                digest=runtime_image_ref.rsplit("@", 1)[-1]
+            ).first()
             if "@sha256:" in runtime_image_ref
             else None
         )
