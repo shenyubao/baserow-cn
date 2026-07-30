@@ -15,7 +15,7 @@ describe('FieldRichTextModal', () => {
     await testApp.afterEach()
   })
 
-  test('appends the editor menu to the body, not inside the modal', async () => {
+  test('does not render the floating block menu', async () => {
     const wrapper = await testApp.mount(FieldRichTextModal, {
       props: {
         field: { id: 1, name: 'Notes' },
@@ -27,15 +27,11 @@ describe('FieldRichTextModal', () => {
     await flushPromises()
     await new Promise((resolve) => setTimeout(resolve))
 
-    const modal = wrapper.vm.getTeleportedElement()
     const floatingMenu = document.querySelector(
       '.rich-text-editor__floating-menu'
     )
 
-    expect(floatingMenu).not.toBeNull()
-    // Body-level, not inside the positioned modal, so floating-ui positions it correctly.
-    expect(document.body.contains(floatingMenu)).toBe(true)
-    expect(modal.contains(floatingMenu)).toBe(false)
+    expect(floatingMenu).toBeNull()
   })
 
   test('renders save states and exposes retry after a failure', async () => {

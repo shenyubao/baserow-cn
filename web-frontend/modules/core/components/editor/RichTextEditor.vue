@@ -17,14 +17,6 @@
         :scroll-target="scrollElement"
         :visibility-targets="visibilityElements"
       />
-      <RichTextEditorFloatingMenu
-        ref="floatingMenu"
-        :editor="editor"
-        :visible="floatingMenuVisible && !slashMenuOpen"
-        :append-to="resolvedMenuContainer"
-        :scroll-target="scrollElement"
-        :visibility-targets="visibilityElements"
-      />
     </div>
     <EditorContent
       class="rich-text-editor__content"
@@ -55,7 +47,6 @@ import { Placeholder } from '@tiptap/extension-placeholder'
 import { isActive } from '@tiptap/core'
 
 import RichTextEditorBubbleMenu from '@baserow/modules/core/components/editor/RichTextEditorBubbleMenu'
-import RichTextEditorFloatingMenu from '@baserow/modules/core/components/editor/RichTextEditorFloatingMenu'
 import { EnterStopEditExtension } from '@baserow/modules/core/editor/enterStopEditExtension'
 import {
   createPlainTextEditorExtensions,
@@ -84,7 +75,6 @@ export default {
   components: {
     EditorContent,
     RichTextEditorBubbleMenu,
-    RichTextEditorFloatingMenu,
   },
   props: {
     modelValue: {
@@ -154,15 +144,12 @@ export default {
       editor: null,
       resizeObserver: null,
       bubbleMenuVisible: true,
-      floatingMenuVisible: true,
       loadings: [],
-      mousedownEvent: null,
       scrollEvent: null,
       scrollElement: null,
       scrollEventElements: [],
       visibilityElements: [],
       scrollAnimationFrame: null,
-      slashMenuOpen: false,
       slashCommandElement: null,
     }
   },
@@ -225,10 +212,8 @@ export default {
   },
   methods: {
     teardownEditor() {
-      this.unregisterAutoCollapseFloatingMenuHandler()
       this.unregisterMenuScrollHandlers()
       this.unregisterResizeObserver()
-      this.slashMenuOpen = false
       this.slashCommandElement = null
       if (this.editor && !this.editor.isDestroyed) {
         this.editor.destroy()
@@ -323,8 +308,7 @@ export default {
             container: this.getResolvedMenuContainerElement(),
             items: ({ query }) => this.getSlashCommandItems(query),
             render: slashCommandSuggestion({
-              onOpenChange: (open, element) => {
-                this.slashMenuOpen = open
+              onOpenChange: (_open, element) => {
                 this.slashCommandElement = element
               },
             }).render,
@@ -513,7 +497,6 @@ export default {
         },
         onFocus: ({ editor, event }) => {
           this.bubbleMenuVisible = true
-          this.floatingMenuVisible = true
           this.setMenuScrollVisibility(true)
           this.$emit('focus')
         },
@@ -528,7 +511,6 @@ export default {
             return
           }
           this.bubbleMenuVisible = true
-          this.floatingMenuVisible = true
           this.setMenuScrollVisibility(true)
         },
       })
@@ -538,28 +520,10 @@ export default {
     setupEditor() {
       if (this.editable) {
         this.registerResizeObserver()
-        this.registerAutoCollapseFloatingMenuHandler()
         this.registerMenuScrollHandlers()
       } else {
-        this.unregisterAutoCollapseFloatingMenuHandler()
         this.unregisterMenuScrollHandlers()
         this.unregisterResizeObserver()
-      }
-    },
-    registerAutoCollapseFloatingMenuHandler() {
-      this.unregisterAutoCollapseFloatingMenuHandler()
-      this.mousedownEvent = (event) => {
-        if (this.$refs.floatingMenu?.isEventTargetInside(event)) {
-          return
-        }
-        this.$refs.floatingMenu?.collapse()
-      }
-      this.$refs.root.addEventListener('mousedown', this.mousedownEvent)
-    },
-    unregisterAutoCollapseFloatingMenuHandler() {
-      if (this.mousedownEvent !== null) {
-        this.$refs.root?.removeEventListener('mousedown', this.mousedownEvent)
-        this.mousedownEvent = null
       }
     },
     getScrollElement() {
@@ -590,16 +554,13 @@ export default {
       return [...new Set(elements)]
     },
     setMenuScrollVisibility(visible) {
-      const floatingEl = this.$refs.floatingMenu?.$el
       const bubbleEl = this.$refs.bubbleMenu?.$el
-      if (floatingEl) floatingEl.style.visibility = visible ? '' : 'hidden'
       if (bubbleEl) bubbleEl.style.visibility = visible ? '' : 'hidden'
     },
     updateMenuPosition() {
       if (!this.editor) return
       const transaction = this.editor.state.tr
         .setMeta('inlineBubbleMenu', 'updatePosition')
-        .setMeta('floatingBlockMenu', 'updatePosition')
       this.editor.view.dispatch(transaction)
     },
     registerMenuScrollHandlers() {
@@ -646,7 +607,6 @@ export default {
     isEventFromMenu(event) {
       return (
         this.$refs.bubbleMenu?.isEventTargetInside(event) ||
-        this.$refs.floatingMenu?.isEventTargetInside(event) ||
         isElement(this.slashCommandElement, event.target) ||
         isElement(this.slashCommandElement, event.relatedTarget)
       )

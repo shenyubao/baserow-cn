@@ -25,7 +25,6 @@ describe('RichTextEditor Markdown persistence', () => {
       global: {
         stubs: {
           RichTextEditorBubbleMenu: true,
-          RichTextEditorFloatingMenu: true,
         },
       },
     })
@@ -226,24 +225,6 @@ describe('RichTextEditor Markdown persistence', () => {
     expect(disconnectResizeObserver).toHaveBeenCalledOnce()
   })
 
-  test('keeps one root mousedown handler after recreating the editor', async () => {
-    const wrapper = await testApp.mount(RichTextEditor, {
-      props: {
-        modelValue: 'content',
-        enableRichTextFormatting: true,
-      },
-    })
-
-    await wrapper.setProps({ editable: false })
-    await wrapper.setProps({ editable: true })
-
-    const collapse = vi.spyOn(wrapper.vm.$refs.floatingMenu, 'collapse')
-    wrapper.vm.$refs.root.dispatchEvent(
-      new MouseEvent('mousedown', { bubbles: true })
-    )
-
-    expect(collapse).toHaveBeenCalledOnce()
-  })
 })
 
 describe('RichTextEditor slash commands and images', () => {
@@ -267,7 +248,6 @@ describe('RichTextEditor slash commands and images', () => {
       global: {
         stubs: {
           RichTextEditorBubbleMenu: true,
-          RichTextEditorFloatingMenu: true,
         },
       },
     })
@@ -279,6 +259,18 @@ describe('RichTextEditor slash commands and images', () => {
 
   const slashMenu = () =>
     document.body.querySelector('.rich-text-editor__slash-command-list')
+
+  test('uses Slash commands without rendering a floating block menu', async () => {
+    const wrapper = await mountEditor()
+
+    expect(
+      document.body.querySelector('.rich-text-editor__floating-menu')
+    ).toBeNull()
+
+    await typeSlashQuery(wrapper, 'h1')
+
+    expect(slashMenu()).not.toBeNull()
+  })
 
   test('filters Slash commands by stable aliases and executes with Enter', async () => {
     const wrapper = await mountEditor()
@@ -518,7 +510,6 @@ describe('RichTextEditor plain text mode', () => {
       global: {
         stubs: {
           RichTextEditorBubbleMenu: true,
-          RichTextEditorFloatingMenu: true,
         },
       },
     })
@@ -590,7 +581,6 @@ describe('RichTextEditor enter stops editing', () => {
       global: {
         stubs: {
           RichTextEditorBubbleMenu: true,
-          RichTextEditorFloatingMenu: true,
         },
       },
     })
