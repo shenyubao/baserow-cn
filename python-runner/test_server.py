@@ -80,7 +80,7 @@ def test_system_image_verification_uses_keyless_github_identity(monkeypatch):
     assert (
         "run",
         "--rm",
-        "gcr.io/projectsigstore/cosign",
+        server.COSIGN_IMAGE,
         "verify",
         "--certificate-identity-regexp",
         server.SYSTEM_IMAGE_CERTIFICATE_IDENTITY_REGEXP,

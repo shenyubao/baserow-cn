@@ -14,6 +14,9 @@ PORT = int(os.environ.get("PYTHON_RUNNER_PORT", "8080"))
 MAX_CONCURRENCY = int(os.environ.get("PYTHON_RUNNER_MAX_CONCURRENCY", "4"))
 EGRESS_NETWORK = os.environ.get("PYTHON_RUNNER_EGRESS_NETWORK", "bridge")
 SYSTEM_IMAGE_COSIGN_KEY = os.environ.get("PYTHON_RUNNER_SYSTEM_IMAGE_COSIGN_KEY", "")
+COSIGN_IMAGE = os.environ.get(
+    "PYTHON_RUNNER_COSIGN_IMAGE", "gcr.io/projectsigstore/cosign:v2.5.2"
+)
 SYSTEM_IMAGE_CERTIFICATE_IDENTITY_REGEXP = os.environ.get(
     "PYTHON_RUNNER_SYSTEM_IMAGE_CERTIFICATE_IDENTITY_REGEXP",
     r"https://github\.com/.+/.github/workflows/publish-release-images\.yml@refs/.+",
@@ -190,7 +193,7 @@ def verify_image(payload):
                 [
                     "-v",
                     f"{SYSTEM_IMAGE_COSIGN_KEY}:/key:ro",
-                    "gcr.io/projectsigstore/cosign",
+                    COSIGN_IMAGE,
                     "verify",
                     "--key",
                     "/key",
@@ -200,7 +203,7 @@ def verify_image(payload):
         else:
             cosign_command.extend(
                 [
-                    "gcr.io/projectsigstore/cosign",
+                    COSIGN_IMAGE,
                     "verify",
                     "--certificate-identity-regexp",
                     SYSTEM_IMAGE_CERTIFICATE_IDENTITY_REGEXP,
