@@ -2,6 +2,7 @@ import { NodeType } from '@baserow/modules/automation/nodeTypes'
 import { ActionNodeTypeMixin } from '@baserow/modules/automation/nodeTypeMixins'
 import {
   CoreCodeServiceType,
+  CorePythonCodeServiceType,
   CoreXLSFileReaderServiceType,
 } from '@baserow_enterprise/integrations/core/serviceTypes'
 
@@ -20,6 +21,27 @@ export class CoreCodeNodeType extends ActionNodeTypeMixin(NodeType) {
 
   get serviceType() {
     return this.app.$registry.get('service', CoreCodeServiceType.getType())
+  }
+}
+
+export class CorePythonCodeNodeType extends ActionNodeTypeMixin(NodeType) {
+  static getType() {
+    return 'python_code'
+  }
+
+  getOrder() {
+    return 6.5
+  }
+
+  get name() {
+    return this.app.$i18n.t('nodeType.pythonCodeLabel')
+  }
+
+  get serviceType() {
+    return this.app.$registry.get(
+      'service',
+      CorePythonCodeServiceType.getType()
+    )
   }
 }
 

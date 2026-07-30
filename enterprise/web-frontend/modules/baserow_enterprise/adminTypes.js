@@ -137,3 +137,25 @@ export class SkillsAdminType extends EnterpriseAdminType {
     return 130
   }
 }
+
+export class PythonRunnerAdminType extends EnterpriseAdminType {
+  static getType() {
+    return 'python-runner'
+  }
+
+  getIconClass() {
+    return 'iconoir-code'
+  }
+
+  getName() {
+    return this.app.$i18n.t('adminType.PythonRunner')
+  }
+
+  getRouteName() {
+    return 'admin-python-runner'
+  }
+
+  getOrder() {
+    return 140
+  }
+}

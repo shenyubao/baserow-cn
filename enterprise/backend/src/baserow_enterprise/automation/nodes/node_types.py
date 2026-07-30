@@ -3,11 +3,13 @@ from django.utils.translation import gettext_lazy as _
 from baserow.contrib.automation.nodes.node_types import AutomationNodeActionNodeType
 from baserow_enterprise.automation.nodes.models import (
     CoreCodeActionNode,
+    CorePythonCodeActionNode,
     CoreXLSFileReaderActionNode,
 )
 from baserow_enterprise.features import CODE_RUNNER, XLS_FILE_READER
 from baserow_enterprise.integrations.core.service_types import (
     CoreCodeServiceType,
+    CorePythonCodeServiceType,
     CoreXLSFileReaderServiceType,
 )
 from baserow_premium.license.handler import LicenseHandler
@@ -18,6 +20,19 @@ class CoreCodeNodeType(AutomationNodeActionNodeType):
     model_class = CoreCodeActionNode
     service_type = CoreCodeServiceType.type
     display_name = _("Code")
+
+    def is_deactivated(self, workspace) -> bool:
+        return not LicenseHandler.workspace_has_feature(CODE_RUNNER, workspace)
+
+    def raise_if_deactivated(self, workspace) -> None:
+        LicenseHandler.raise_if_workspace_doesnt_have_feature(CODE_RUNNER, workspace)
+
+
+class CorePythonCodeNodeType(AutomationNodeActionNodeType):
+    type = "python_code"
+    model_class = CorePythonCodeActionNode
+    service_type = CorePythonCodeServiceType.type
+    display_name = _("Python code")
 
     def is_deactivated(self, workspace) -> bool:
         return not LicenseHandler.workspace_has_feature(CODE_RUNNER, workspace)

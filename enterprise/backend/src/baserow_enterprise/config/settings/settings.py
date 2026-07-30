@@ -99,6 +99,26 @@ def setup(settings):
     settings.ENTERPRISE_CODE_RUNNER_FUEL_LIMIT = int(
         os.getenv("BASEROW_ENTERPRISE_CODE_RUNNER_FUEL_LIMIT", "") or 1_000_000_000
     )
+    settings.ENTERPRISE_PYTHON_RUNNER_ENABLED = (
+        os.getenv("BASEROW_ENTERPRISE_PYTHON_RUNNER_ENABLED", "").lower()
+        in ("1", "true", "yes", "on")
+    )
+    settings.ENTERPRISE_PYTHON_RUNNER_URL = os.getenv(
+        "BASEROW_ENTERPRISE_PYTHON_RUNNER_URL", ""
+    )
+    settings.ENTERPRISE_PYTHON_RUNNER_SHARED_SECRET = os.getenv(
+        "BASEROW_ENTERPRISE_PYTHON_RUNNER_SHARED_SECRET", ""
+    )
+    settings.ENTERPRISE_PYTHON_RUNNER_ENCRYPTION_KEYS = [
+        key.strip()
+        for key in os.getenv(
+            "BASEROW_ENTERPRISE_PYTHON_RUNNER_ENCRYPTION_KEYS", ""
+        ).split(",")
+        if key.strip()
+    ]
+    settings.ENTERPRISE_PYTHON_SYSTEM_IMAGE_REPOSITORY = os.getenv(
+        "BASEROW_ENTERPRISE_PYTHON_SYSTEM_IMAGE_REPOSITORY", ""
+    )
 
     # AI Assistant settings
     settings.BASEROW_ENTERPRISE_ASSISTANT_LLM_MODEL = os.getenv(

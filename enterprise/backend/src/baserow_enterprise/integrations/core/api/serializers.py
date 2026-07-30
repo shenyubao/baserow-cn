@@ -4,7 +4,10 @@ from rest_framework import serializers
 from rest_framework.exceptions import ValidationError
 
 from baserow.core.formula.serializers import FormulaSerializerField
-from baserow_enterprise.integrations.core.models import CoreCodeServiceInjection
+from baserow_enterprise.integrations.core.models import (
+    CoreCodeServiceInjection,
+    CorePythonCodeServiceInjection,
+)
 
 
 def validate_injection_name(value):
@@ -32,3 +35,8 @@ class CoreCodeServiceInjectionSerializer(serializers.ModelSerializer):
     class Meta:
         model = CoreCodeServiceInjection
         fields = ["id", "name", "formula"]
+
+
+class CorePythonCodeServiceInjectionSerializer(CoreCodeServiceInjectionSerializer):
+    class Meta(CoreCodeServiceInjectionSerializer.Meta):
+        model = CorePythonCodeServiceInjection

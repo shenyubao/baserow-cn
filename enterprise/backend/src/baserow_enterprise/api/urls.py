@@ -5,6 +5,7 @@ from .audit_log import urls as audit_log_urls
 from .builder.custom_code import urls as custom_code_urls
 from .data_sync import urls as data_sync_urls
 from .field_permissions import urls as field_permissions_urls
+from .python_runner import urls as python_runner_urls
 from .role import urls as role_urls
 from .secure_file_serve import urls as secure_file_serve_urls
 from .teams import urls as teams_urls
@@ -26,4 +27,5 @@ urlpatterns = [
         "custom_code/",
         include(custom_code_urls, namespace="custom_code"),
     ),
+    path("", include(python_runner_urls, namespace="python_runner")),
 ]

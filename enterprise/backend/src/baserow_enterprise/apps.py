@@ -32,6 +32,29 @@ def register_code_runner_features():
     automation_node_type_registry.register(CoreCodeNodeType())
 
 
+def register_python_runner_features():
+    if not getattr(settings, "ENTERPRISE_PYTHON_RUNNER_ENABLED", False):
+        return
+    if not all(
+        (
+            getattr(settings, "ENTERPRISE_PYTHON_RUNNER_URL", ""),
+            getattr(settings, "ENTERPRISE_PYTHON_RUNNER_SHARED_SECRET", ""),
+            getattr(settings, "ENTERPRISE_PYTHON_RUNNER_ENCRYPTION_KEYS", []),
+        )
+    ):
+        return
+
+    from baserow.contrib.automation.nodes.registries import automation_node_type_registry
+    from baserow.core.services.registries import service_type_registry
+    from baserow_enterprise.automation.nodes.node_types import CorePythonCodeNodeType
+    from baserow_enterprise.integrations.core.service_types import (
+        CorePythonCodeServiceType,
+    )
+
+    service_type_registry.register(CorePythonCodeServiceType())
+    automation_node_type_registry.register(CorePythonCodeNodeType())
+
+
 def register_xls_file_reader_features():
     from baserow.contrib.automation.nodes.registries import (
         automation_node_type_registry,
@@ -57,6 +80,8 @@ class BaserowEnterpriseConfig(AppConfig):
     name = "baserow_enterprise"
 
     def ready(self):
+        from baserow_enterprise.python_runner import checks as python_runner_checks  # noqa: F401
+
         from baserow.core.jobs.registries import job_type_registry
         from baserow_enterprise.audit_log.job_types import AuditLogExportJobType
         from baserow_enterprise.audit_log.operations import (
@@ -277,6 +302,7 @@ class BaserowEnterpriseConfig(AppConfig):
         app_auth_provider_type_registry.register(OpenIdConnectAppAuthProviderType())
 
         register_code_runner_features()
+        register_python_runner_features()
         register_xls_file_reader_features()
 
         from baserow.contrib.builder.elements.registries import element_type_registry

@@ -12,6 +12,7 @@ import {
   AuthProvidersType,
   DataScannerType,
   SkillsAdminType,
+  PythonRunnerAdminType,
 } from '@baserow_enterprise/adminTypes'
 import authProviderAdminStore from '@baserow_enterprise/store/authProviderAdmin'
 import assistantStore from '@baserow_enterprise/store/assistant'
@@ -100,6 +101,7 @@ import { RestrictedViewOwnershipType } from '@baserow_enterprise/viewOwnershipTy
 import { AIDatabaseOnboardingStepType } from '@baserow_enterprise/databaseOnboardingStepTypes'
 import {
   CoreCodeServiceType,
+  CorePythonCodeServiceType,
   CoreXLSFileReaderServiceType,
 } from '@baserow_enterprise/integrations/core/serviceTypes'
 import {
@@ -108,6 +110,7 @@ import {
 } from '@baserow_enterprise/builder/workflowActionTypes'
 import {
   CoreCodeNodeType,
+  CorePythonCodeNodeType,
   CoreXLSFileReaderNodeType,
 } from '@baserow_enterprise/automation/nodeTypes'
 
@@ -136,6 +139,12 @@ export default defineNuxtPlugin({
 
     $registry.register('admin', new AuthProvidersType(context))
     $registry.register('admin', new SkillsAdminType(context))
+    if (
+      $config.public.baserowEnterprisePythonRunnerEnabled === true ||
+      $config.public.baserowEnterprisePythonRunnerEnabled === 'true'
+    ) {
+      $registry.register('admin', new PythonRunnerAdminType(context))
+    }
     $registry.unregister(
       'authProvider',
       new CorePasswordAuthProviderType(context)
@@ -184,6 +193,13 @@ export default defineNuxtPlugin({
         new CoreCodeWorkflowActionType(context)
       )
       $registry.register('node', new CoreCodeNodeType(context))
+    }
+    if (
+      $config.public.baserowEnterprisePythonRunnerEnabled === true ||
+      $config.public.baserowEnterprisePythonRunnerEnabled === 'true'
+    ) {
+      $registry.register('service', new CorePythonCodeServiceType(context))
+      $registry.register('node', new CorePythonCodeNodeType(context))
     }
     $registry.register('service', new CoreXLSFileReaderServiceType(context))
     $registry.register(

@@ -33,10 +33,20 @@ from baserow.core.services.types import DispatchResult, FormulaToResolve, Servic
 from baserow_enterprise.features import XLS_FILE_READER
 from baserow_enterprise.integrations.core.models import (
     CORE_CODE_SERVICE_CODE_MAX_LENGTH,
+    CORE_PYTHON_CODE_SERVICE_CODE_MAX_LENGTH,
     CoreCodeService,
     CoreCodeServiceInjection,
+    CorePythonCodeService,
+    CorePythonCodeServiceInjection,
     CoreXLSFileReaderService,
 )
+from baserow_enterprise.python_runner.client import get_python_runner
+from baserow_enterprise.python_runner.exceptions import (
+    PythonRunnerExecutionError,
+    PythonRunnerImproperlyConfigured,
+    PythonRunnerResultError,
+)
+from baserow_enterprise.python_runner.models import PythonRuntimeImage
 from baserow_premium.license.handler import LicenseHandler
 
 
@@ -223,6 +233,129 @@ class CoreCodeServiceType(CoreServiceType):
 
     def enhance_queryset(self, queryset):
         return super().enhance_queryset(queryset).prefetch_related("injections")
+
+
+class CorePythonCodeServiceType(CoreCodeServiceType):
+    type = "python_code"
+    model_class = CorePythonCodeService
+    allowed_fields = ["code", "runtime_image", "runtime_image_ref"]
+    serializer_field_names = ["code", "runtime_image_id", "runtime_image_ref", "injections"]
+    request_serializer_field_names = ["code", "runtime_image_id", "injections"]
+
+    class SerializedDict(ServiceDict):
+        code: str
+        runtime_image_ref: str
+        injections: List[Dict[str, str]]
+
+    @property
+    def serializer_field_overrides(self):
+        from baserow_enterprise.integrations.core.api.serializers import (
+            CorePythonCodeServiceInjectionSerializer,
+        )
+
+        return {
+            "code": serializers.CharField(
+                allow_blank=True,
+                max_length=CORE_PYTHON_CODE_SERVICE_CODE_MAX_LENGTH,
+                required=False,
+            ),
+            "runtime_image_id": serializers.PrimaryKeyRelatedField(
+                source="runtime_image",
+                queryset=PythonRuntimeImage.objects.all(),
+                allow_null=True,
+                required=False,
+            ),
+            "runtime_image_ref": serializers.CharField(read_only=True),
+            "injections": CorePythonCodeServiceInjectionSerializer(
+                many=True, required=False
+            ),
+        }
+
+    @property
+    def request_serializer_field_overrides(self):
+        return self.serializer_field_overrides
+
+    def after_create(self, instance: CorePythonCodeService, values: Dict):
+        if instance.runtime_image_id:
+            canonical_reference = instance.runtime_image.canonical_reference
+            if instance.runtime_image_ref != canonical_reference:
+                instance.runtime_image_ref = canonical_reference
+                instance.save(update_fields=("runtime_image_ref",))
+        if "injections" in values:
+            instance.injections.all().delete()
+            CorePythonCodeServiceInjection.objects.bulk_create(
+                [
+                    CorePythonCodeServiceInjection(
+                        service=instance,
+                        name=injection["name"],
+                        formula=injection["formula"],
+                    )
+                    for injection in values["injections"]
+                ]
+            )
+
+    def dispatch_data(
+        self,
+        service: CorePythonCodeService,
+        resolved_values: Dict[str, Any],
+        dispatch_context: DispatchContext,
+    ) -> Dict[str, Any]:
+        image = service.runtime_image
+        if image is None:
+            raise ServiceImproperlyConfiguredDispatchException(
+                "No Python runtime image is selected."
+            )
+        if (
+            image.verification_status != PythonRuntimeImage.VerificationStatus.VERIFIED
+            or not image.is_selectable
+            or image.is_hidden
+            or image.is_emergency_blocked
+            or not image.digest
+        ):
+            raise ServiceImproperlyConfiguredDispatchException(
+                "The selected Python runtime image is not available."
+            )
+        try:
+            return get_python_runner().execute(image, resolved_values, service.code)
+        except (PythonRunnerImproperlyConfigured, PythonRunnerResultError) as exc:
+            raise ServiceImproperlyConfiguredDispatchException(str(exc)) from exc
+        except PythonRunnerExecutionError as exc:
+            raise UnexpectedDispatchException(str(exc)) from exc
+
+    def create_instance_from_serialized(
+        self,
+        serialized_values,
+        id_mapping,
+        files_zip=None,
+        storage=None,
+        cache=None,
+        **kwargs,
+    ):
+        injections = serialized_values.pop("injections", [])
+        runtime_image_ref = serialized_values.pop("runtime_image_ref", "")
+        serialized_values["runtime_image_ref"] = runtime_image_ref
+        serialized_values["runtime_image"] = (
+            PythonRuntimeImage.objects.filter(digest=runtime_image_ref.rsplit("@", 1)[-1])
+            .first()
+            if "@sha256:" in runtime_image_ref
+            else None
+        )
+        service = CoreServiceType.create_instance_from_serialized(
+            self,
+            serialized_values,
+            id_mapping,
+            files_zip=files_zip,
+            storage=storage,
+            cache=cache,
+            **kwargs,
+        )
+        CorePythonCodeServiceInjection.objects.bulk_create(
+            [
+                CorePythonCodeServiceInjection(**injection, service=service)
+                for injection in injections
+            ]
+        )
+        return service
 
 
 class CoreXLSFileReaderServiceType(ListServiceTypeMixin, CoreServiceType):

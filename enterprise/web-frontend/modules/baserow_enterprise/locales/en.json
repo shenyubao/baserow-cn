@@ -23,6 +23,8 @@
   "serviceType": {
     "coreCode": "Execute code",
     "coreCodeDescription": "Runs arbitrary JavaScript code.",
+    "corePythonCode": "Execute Python code",
+    "corePythonCodeDescription": "Runs Python code in an isolated container.",
     "coreXLSFileReader": "Read an XLS file",
     "coreXLSFileReaderDescription": "Reads rows from an XLS or XLSX file.",
     "errorCodeMissing": "Missing code property",
@@ -43,6 +45,14 @@
     "nameFieldRequired": "The name field is required.",
     "nameFieldInvalid": "The name must be a valid variable name."
   },
+  "corePythonCodeServiceForm": {
+    "runtimeImageLabel": "Runtime image",
+    "runtimeImageHelperText": "Choose an administrator-verified immutable Python image.",
+    "systemImages": "System images",
+    "privateImages": "Private images",
+    "codeHelperText": "Baserow calls main(context). Return an object whose properties can be used by later nodes.",
+    "sideEffectWarning": "Test runs execute the code and can make real requests to network destinations accessible from the runner."
+  },
   "coreXLSFileReaderServiceForm": {
     "file": "XLS file",
     "filePlaceholder": "Choose an XLS or XLSX file...",
@@ -52,7 +62,25 @@
   },
   "nodeType": {
     "codeLabel": "Execute code",
+    "pythonCodeLabel": "Execute Python code",
     "xlsFileReaderLabel": "Read an XLS file"
+  },
+  "pythonRunnerAdmin": {
+    "title": "Python runtime images",
+    "description": "Manage verified container registries and immutable Python runtime images.",
+    "registries": "Container registries",
+    "images": "Runtime images",
+    "name": "Name",
+    "registryUrl": "HTTPS registry URL",
+    "username": "Username",
+    "password": "Password or access token",
+    "repository": "Repository",
+    "tag": "Tag",
+    "publicRegistry": "Public registry",
+    "addRegistry": "Add registry",
+    "addImage": "Add image",
+    "verify": "Verify and activate",
+    "emergencyBlock": "Emergency block"
   },
   "createTeamModal": {
     "title": "Create team",
@@ -99,7 +127,8 @@
     "AuditLog": "Audit log",
     "Authentication": "Authentication",
     "DataScanner": "Data scanner",
-    "Skills": "Skills"
+    "Skills": "Skills",
+    "PythonRunner": "Python runtime images"
   },
   "dataScanner": {
     "title": "Data scanner",

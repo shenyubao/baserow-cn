@@ -3,6 +3,7 @@ from django.urls import include, path
 from .audit_log import urls as audit_log_urls
 from .auth_provider import urls as auth_provider_urls
 from .data_scanner import urls as data_scanner_urls
+from .python_runner import urls as python_runner_urls
 from .skills import urls as skills_urls
 
 app_name = "baserow_enterprise.api.admin"
@@ -12,4 +13,5 @@ urlpatterns = [
     path("audit-log/", include(audit_log_urls, namespace="audit_log")),
     path("data-scanner/", include(data_scanner_urls, namespace="data_scanner")),
     path("skills/", include(skills_urls, namespace="skills")),
+    path("python-runner/", include(python_runner_urls, namespace="python_runner")),
 ]

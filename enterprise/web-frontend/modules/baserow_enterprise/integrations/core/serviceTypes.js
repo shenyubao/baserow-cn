@@ -10,6 +10,7 @@ import {
   XLSFileReaderPaidFeature,
 } from '@baserow_enterprise/paidFeatures'
 import CoreCodeServiceForm from '@baserow_enterprise/integrations/core/components/services/CoreCodeServiceForm.vue'
+import CorePythonCodeServiceForm from '@baserow_enterprise/integrations/core/components/services/CorePythonCodeServiceForm.vue'
 import CoreXLSFileReaderServiceForm from '@baserow_enterprise/integrations/core/components/services/CoreXLSFileReaderServiceForm.vue'
 
 export const CORE_CODE_SERVICE_DEFAULT_CODE = `function main(context) {
@@ -17,6 +18,12 @@ export const CORE_CODE_SERVICE_DEFAULT_CODE = `function main(context) {
     message: 'Hello from Baserow',
   }
 }`
+
+export const CORE_PYTHON_CODE_SERVICE_DEFAULT_CODE = `def main(context):
+    return {
+        "message": "Hello from Baserow",
+        "input": context,
+    }`
 
 export class CoreCodeServiceType extends WorkflowActionServiceTypeMixin(
   ServiceType
@@ -92,6 +99,41 @@ export class CoreCodeServiceType extends WorkflowActionServiceTypeMixin(
 
   getOrder() {
     return 4
+  }
+}
+
+export class CorePythonCodeServiceType extends CoreCodeServiceType {
+  static getType() {
+    return 'python_code'
+  }
+
+  get name() {
+    return this.app.$i18n.t('serviceType.corePythonCode')
+  }
+
+  get description() {
+    return this.app.$i18n.t('serviceType.corePythonCodeDescription')
+  }
+
+  getDefaultValues(service, values) {
+    const defaultValues = ServiceType.prototype.getDefaultValues.call(
+      this,
+      service,
+      values
+    )
+    return {
+      ...defaultValues,
+      code: defaultValues.code || CORE_PYTHON_CODE_SERVICE_DEFAULT_CODE,
+      runtime_image_id: defaultValues.runtime_image_id || null,
+    }
+  }
+
+  get formComponent() {
+    return CorePythonCodeServiceForm
+  }
+
+  getOrder() {
+    return 4.1
   }
 }
 

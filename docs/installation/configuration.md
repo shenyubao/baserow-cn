@@ -278,6 +278,20 @@ Baserow can throttle the number of concurrent requests a single user (or, option
 | BASEROW\_ENTERPRISE\_CODE\_RUNNER\_TIMEOUT\_SECONDS     | The maximum number of seconds a code runner process can execute before it times out.                                                                | 5                               |
 | BASEROW\_ENTERPRISE\_CODE\_RUNNER\_MEMORY\_LIMIT\_BYTES | The maximum memory size in bytes available to a code runner process.                                                                                | 16777216                        |
 | BASEROW\_ENTERPRISE\_CODE\_RUNNER\_FUEL\_LIMIT          | The wasmtime fuel limit used to cap code runner instruction execution. Set to 0 to disable the fuel limit.                                          | 1000000000                      |
+| BASEROW\_ENTERPRISE\_PYTHON\_RUNNER\_ENABLED | Enables the Enterprise Python automation node when all required runner settings are present. | false |
+| BASEROW\_ENTERPRISE\_PYTHON\_RUNNER\_URL | Internal HTTPS URL of the external Python runner. | |
+| BASEROW\_ENTERPRISE\_PYTHON\_RUNNER\_SHARED\_SECRET | Shared HMAC secret used to authenticate runner requests. Never expose this to the frontend. | |
+| BASEROW\_ENTERPRISE\_PYTHON\_RUNNER\_ENCRYPTION\_KEYS | Comma-separated Fernet keys. The first encrypts new registry credentials and all keys can decrypt. | |
+| BASEROW\_ENTERPRISE\_PYTHON\_SYSTEM\_IMAGE\_REPOSITORY | Repository containing signed base and data Python runtime images. | |
+
+The Python runner must use a dedicated rootless Docker daemon with cgroup v2
+resource delegation. Baserow backend and Celery containers must not mount
+`/var/run/docker.sock`. The existing automation worker consumes Python nodes from
+the `automation_workflow` queue; no additional Celery worker is required. Runtime
+images allow network access by default, and the runner uses Docker's `bridge`
+network unless `PYTHON_RUNNER_EGRESS_NETWORK` names another Docker network. This
+default does not block access to private or metadata addresses; use host firewall
+rules or a filtered Docker network if that isolation is required.
 
 ### Backend Application Builder Configuration
 | Name                      | Description                                                                                                              | Defaults |
