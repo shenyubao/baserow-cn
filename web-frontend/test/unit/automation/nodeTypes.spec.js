@@ -31,6 +31,7 @@ describe('Automation node types', () => {
       'http_request',
       'smtp_email',
       'code',
+      'python_code',
       'iterator',
       'ai_agent',
       'router',

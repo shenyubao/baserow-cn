@@ -273,7 +273,9 @@ class CorePythonCodeServiceType(CoreCodeServiceType):
 
     @property
     def request_serializer_field_overrides(self):
-        return self.serializer_field_overrides
+        overrides = self.serializer_field_overrides
+        overrides.pop("runtime_image_ref")
+        return overrides
 
     def after_create(self, instance: CorePythonCodeService, values: Dict):
         if instance.runtime_image_id:
