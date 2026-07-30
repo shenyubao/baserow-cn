@@ -78,6 +78,8 @@
     "tag": "Tag",
     "publicRegistry": "Public registry",
     "addRegistry": "Add registry",
+    "invalidRegistryUrlTitle": "Invalid registry URL",
+    "invalidRegistryUrlMessage": "The registry URL must start with https://.",
     "addImage": "Add image",
     "verify": "Verify and activate",
     "emergencyBlock": "Emergency block"

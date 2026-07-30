@@ -37,7 +37,7 @@
               :placeholder="$t('pythonRunnerAdmin.password')"
             />
           </div>
-          <Button type="primary" @click="createRegistry">
+          <Button type="primary">
             {{ $t('pythonRunnerAdmin.addRegistry') }}
           </Button>
         </form>
@@ -87,7 +87,7 @@
               />
             </Dropdown>
           </div>
-          <Button type="primary" @click="createImage">
+          <Button type="primary">
             {{ $t('pythonRunnerAdmin.addImage') }}
           </Button>
         </form>
@@ -135,6 +135,8 @@
 
 <script>
 import service from '@baserow_enterprise/services/admin/pythonRunner'
+import { ResponseErrorMessage } from '@baserow/modules/core/plugins/clientHandler'
+import { notifyIf } from '@baserow/modules/core/utils/error'
 
 export default {
   layout: 'app',
@@ -158,33 +160,64 @@ export default {
   },
   methods: {
     async refresh() {
-      const api = service(this.$client)
-      const [registries, images] = await Promise.all([
-        api.listRegistries(),
-        api.listImages(),
-      ])
-      this.registries = registries.data
-      this.images = images.data
+      try {
+        const api = service(this.$client)
+        const [registries, images] = await Promise.all([
+          api.listRegistries(),
+          api.listImages(),
+        ])
+        this.registries = registries.data
+        this.images = images.data
+      } catch (error) {
+        notifyIf(error)
+      }
     },
     async createRegistry() {
-      await service(this.$client).createRegistry(this.registry)
-      this.registry = { name: '', url: '', username: '', password: '' }
-      await this.refresh()
+      try {
+        await service(this.$client).createRegistry(this.registry)
+        this.registry = { name: '', url: '', username: '', password: '' }
+        await this.refresh()
+      } catch (error) {
+        if (!error.handler) {
+          throw error
+        }
+        const message = error.handler.getMessage(null, null, {
+          url: {
+            invalid: new ResponseErrorMessage(
+              this.$t('pythonRunnerAdmin.invalidRegistryUrlTitle'),
+              this.$t('pythonRunnerAdmin.invalidRegistryUrlMessage')
+            ),
+          },
+        })
+        error.handler.notifyIf(null, message)
+      }
     },
     async createImage() {
-      await service(this.$client).createImage(this.image)
-      await this.refresh()
+      try {
+        await service(this.$client).createImage(this.image)
+        await this.refresh()
+      } catch (error) {
+        notifyIf(error)
+      }
     },
     async verifyImage(image) {
-      await service(this.$client).verifyImage(image.id)
-      await this.refresh()
+      try {
+        await service(this.$client).verifyImage(image.id)
+        await this.refresh()
+      } catch (error) {
+        notifyIf(error)
+      }
     },
     async blockImage(image) {
-      await service(this.$client).updateImage(image.id, {
-        is_emergency_blocked: true,
-        is_selectable: false,
-      })
-      await this.refresh()
+      try {
+        await service(this.$client).updateImage(image.id, {
+          is_emergency_blocked: true,
+          is_selectable: false,
+        })
+        await this.refresh()
+      } catch (error) {
+        notifyIf(error)
+      }
     },
   },
 }
