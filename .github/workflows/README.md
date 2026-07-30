@@ -2,19 +2,28 @@
 
 ## Docker Hub release images
 
-**File:** `publish-release-images.yml`
+**Files:** `publish-release-images.yml` and
+`publish-release-images-arm64.yml`
 
-The workflow builds the backend, web frontend, and all-in-one images on GitHub's
-hosted `ubuntu-latest` runners. ARM64 images are built via QEMU/buildx. It stores temporary
-architecture-specific images in GHCR, then publishes multi-platform manifests
-to Docker Hub.
+The default workflow builds AMD64 backend, web frontend, all-in-one, Python
+runner, and Python runtime images on GitHub's hosted `ubuntu-latest` runners.
+It stores temporary component images in GHCR and publishes AMD64 images to
+Docker Hub.
 
-It runs for every push to `develop`, when a Git tag is pushed, and can also be
-started manually from the Actions tab with an explicit image tag. A `develop`
-push publishes both `develop` and `latest`; tag-triggered runs publish the Git tag
-and update `latest`. If another `develop` commit is pushed while an older image
-build is still running, the older run is cancelled so it cannot overwrite
-`latest` after the newer run.
+The AMD64 workflow runs for every push to `develop`, when a Git tag is pushed,
+and can also be started manually from the Actions tab with an explicit image
+tag. A `develop` push publishes both `develop` and `latest`; tag-triggered runs
+publish the Git tag and update `latest`. If another `develop` commit is pushed
+while an older image build is still running, the older run is cancelled so it
+cannot overwrite `latest` after the newer run.
+
+The ARM64 workflow only runs manually. Select the same Git ref used for the
+AMD64 release and enter an existing AMD64 `image_tag`. It builds the ARM64
+images through QEMU, then extends that Docker Hub tag into a multi-platform
+AMD64/ARM64 manifest. The workflow fails if the AMD64 tag does not already
+exist. `update_latest` is disabled by default so rebuilding an older release
+cannot accidentally replace `latest`; enable it only when the selected ref and
+tag are the release that should become `latest`.
 
 The main `ci.yml` workflow runs on pushes to every branch, so feature branch
 commits are tested without publishing them as Docker Hub release images.

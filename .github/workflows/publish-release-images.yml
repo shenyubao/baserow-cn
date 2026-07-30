@@ -1,4 +1,4 @@
-name: Publish Docker Hub Image
+name: Publish Docker Hub Image (AMD64)
 
 on:
   push:
@@ -30,7 +30,7 @@ env:
 
 jobs:
   build-python-runtime:
-    name: Build Python runner and runtime images
+    name: Build Python runner and runtime images (AMD64)
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -38,8 +38,6 @@ jobs:
     steps:
       - name: Check out source
         uses: actions/checkout@v4
-      - name: Set up QEMU
-        uses: docker/setup-qemu-action@v3
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v4
       - name: Log in to Docker Hub
@@ -51,7 +49,7 @@ jobs:
         uses: docker/build-push-action@v7
         with:
           context: python-runner
-          platforms: linux/amd64,linux/arm64
+          platforms: linux/amd64
           push: true
           provenance: mode=max
           sbom: true
@@ -62,7 +60,7 @@ jobs:
         uses: docker/build-push-action@v7
         with:
           context: python-runtime-images/base
-          platforms: linux/amd64,linux/arm64
+          platforms: linux/amd64
           push: true
           provenance: mode=max
           sbom: true
@@ -73,7 +71,7 @@ jobs:
         uses: docker/build-push-action@v7
         with:
           context: python-runtime-images/data
-          platforms: linux/amd64,linux/arm64
+          platforms: linux/amd64
           push: true
           provenance: mode=max
           sbom: true
@@ -100,14 +98,9 @@ jobs:
         include:
           - arch: amd64
             platform: linux/amd64
-          - arch: arm64
-            platform: linux/arm64
     steps:
       - name: Check out source
         uses: actions/checkout@v4
-
-      - name: Set up QEMU
-        uses: docker/setup-qemu-action@v3
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v4
@@ -162,14 +155,9 @@ jobs:
         include:
           - arch: amd64
             platform: linux/amd64
-          - arch: arm64
-            platform: linux/arm64
     steps:
       - name: Check out source
         uses: actions/checkout@v4
-
-      - name: Set up QEMU
-        uses: docker/setup-qemu-action@v3
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v4
@@ -201,7 +189,7 @@ jobs:
             org.opencontainers.image.title=baserow-cn
 
   publish:
-    name: Publish ${{ github.event_name == 'workflow_dispatch' && inputs.image_tag || github.ref_name }}
+    name: Publish AMD64 ${{ github.event_name == 'workflow_dispatch' && inputs.image_tag || github.ref_name }}
     needs: build-all-in-one
     runs-on: ubuntu-latest
     permissions:
@@ -224,14 +212,13 @@ jobs:
           username: ${{ vars.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
 
-      - name: Create and publish multi-platform manifest
+      - name: Publish AMD64 images
         shell: bash
         run: |
           publish_manifest() {
             local component="$1"
             local target_repository="$2"
             local amd64_image="${GHCR_IMAGE_PREFIX}/${component}:${GITHUB_SHA}-amd64"
-            local arm64_image="${GHCR_IMAGE_PREFIX}/${component}:${GITHUB_SHA}-arm64"
             local target_image="${target_repository}:${RELEASE_TAG}"
             local target_tags=(-t "$target_image")
 
@@ -241,8 +228,7 @@ jobs:
 
             docker buildx imagetools create \
               "${target_tags[@]}" \
-              "$amd64_image" \
-              "$arm64_image"
+              "$amd64_image"
 
             docker buildx imagetools inspect "$target_image"
           }
