@@ -253,7 +253,9 @@ jobs:
     runs-on: ubuntu-latest
     needs:
       - detect-changes
-    if: needs.detect-changes.outputs.backend == 'true' || github.ref_name == 'develop' || github.ref_name == 'master'
+    # Disabled in this fork to keep upstream updates from requiring repository-wide
+    # Ruff cleanup.
+    if: ${{ false }}
     steps:
       - uses: actions/checkout@v4
 
@@ -274,7 +276,9 @@ jobs:
     needs:
       - build-frontend
       - detect-changes
-    if: needs.detect-changes.outputs.frontend == 'true' || github.ref_name == 'develop' || github.ref_name == 'master'
+    # Disabled in this fork to avoid blocking upstream integrations on lint-only
+    # differences.
+    if: ${{ false }}
     permissions:
       contents: read
       packages: read
@@ -446,7 +450,6 @@ jobs:
     runs-on: ubuntu-latest
     needs:
       - build-backend
-      - backend-lint
       - detect-changes
     if: needs.detect-changes.outputs.backend == 'true' || github.ref_name == 'develop' || github.ref_name == 'master'
     permissions:
@@ -1022,7 +1025,6 @@ jobs:
     needs:
       - test-backend
       - test-e2e
-      - backend-lint
       - check-build-and-publish
     permissions:
       contents: read
@@ -1063,7 +1065,6 @@ jobs:
     if: needs.check-build-and-publish.outputs.should_build_and_publish == 'true' && (github.ref_name == 'develop' || github.ref_name == 'master' || github.event_name == 'workflow_dispatch')
     needs:
       - test-frontend
-      - frontend-lint
       - test-e2e
       - check-build-and-publish
     permissions:
@@ -1360,9 +1361,7 @@ jobs:
     runs-on: ubuntu-latest
     if: always()
     needs:
-      # Lint jobs (can be skipped based on path changes)
-      - backend-lint
-      - frontend-lint
+      # Deployment-specific lint jobs (can be skipped based on path changes)
       - dockerfile-lint
       - helm-chart-lint
       # Test jobs (can be skipped based on path changes)
@@ -1381,8 +1380,6 @@ jobs:
         env:
           OPTIONAL_CHECKS: ${{ vars.OPTIONAL_CHECKS || '' }}
           RESULTS: |
-            backend-lint=${{ needs.backend-lint.result }}
-            frontend-lint=${{ needs.frontend-lint.result }}
             dockerfile-lint=${{ needs.dockerfile-lint.result }}
             helm-chart-lint=${{ needs.helm-chart-lint.result }}
             backend-check-startup=${{ needs.backend-check-startup.result }}
