@@ -261,4 +261,58 @@ describe('GridView component', () => {
       expect(ctx.presenceFocus.clearFocus).not.toHaveBeenCalled()
     })
   })
+
+  test('updateValue reports a completed row update', async () => {
+    const onSuccess = vi.fn()
+    const onError = vi.fn()
+    const dispatch = vi.fn().mockResolvedValue(undefined)
+    const context = {
+      $store: { dispatch },
+      storePrefix: 'page/',
+      table: { id: 1 },
+      view: { id: 2 },
+      fields,
+      isRowOpenedInModal: false,
+    }
+
+    await GridView.methods.updateValue.call(context, {
+      field: fields[0],
+      row: { id: 3 },
+      value: 'new',
+      oldValue: 'old',
+      onSuccess,
+      onError,
+    })
+
+    expect(dispatch).toHaveBeenCalledOnce()
+    expect(onSuccess).toHaveBeenCalledOnce()
+    expect(onError).not.toHaveBeenCalled()
+  })
+
+  test('updateValue reports a failed row update', async () => {
+    const error = new Error('network error')
+    error.handler = { notifyIf: vi.fn() }
+    const onSuccess = vi.fn()
+    const onError = vi.fn()
+    const context = {
+      $store: { dispatch: vi.fn().mockRejectedValue(error) },
+      storePrefix: '',
+      table: { id: 1 },
+      view: { id: 2 },
+      fields,
+      isRowOpenedInModal: false,
+    }
+
+    await GridView.methods.updateValue.call(context, {
+      field: fields[0],
+      row: { id: 3 },
+      value: 'new',
+      oldValue: 'old',
+      onSuccess,
+      onError,
+    })
+
+    expect(onError).toHaveBeenCalledWith(error)
+    expect(onSuccess).not.toHaveBeenCalled()
+  })
 })

@@ -1329,6 +1329,27 @@ export class LongTextFieldType extends FieldType {
     }
   }
 
+  getFormViewFieldComponents(field, context = null) {
+    const components = super.getFormViewFieldComponents(field)
+    if (
+      field?.long_text_enable_rich_text &&
+      context?.$client &&
+      context?.slug
+    ) {
+      const { $client, $store, slug } = context
+      components[DEFAULT_FORM_VIEW_FIELD_COMPONENT_KEY].properties = {
+        uploadFile: (file, progress) =>
+          FormService($client).uploadFile(
+            file,
+            progress,
+            slug,
+            $store.getters['page/view/public/getAuthToken']
+          ),
+      }
+    }
+    return components
+  }
+
   getCardComponent(field) {
     if (field?.long_text_enable_rich_text) {
       return RowCardFieldRichText

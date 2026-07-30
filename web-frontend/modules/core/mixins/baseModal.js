@@ -28,6 +28,7 @@ export default {
       downElement: null,
       isModal: true,
       children: [],
+      closing: false,
     }
   },
   props: {
@@ -36,6 +37,11 @@ export default {
       default: true,
       required: false,
       mouseDownEvent: null,
+    },
+    beforeClose: {
+      type: Function,
+      default: null,
+      required: false,
     },
   },
   mounted() {
@@ -61,9 +67,9 @@ export default {
       }
 
       if (value) {
-        this.show()
+        return this.show()
       } else {
-        this.hide()
+        return this.hide()
       }
     },
     /**
@@ -76,6 +82,9 @@ export default {
      * Show the modal.
      */
     show() {
+      if (this.open) {
+        return false
+      }
       this.open = true
       this.$emit('show')
       window.addEventListener('keyup', this.keyup)
@@ -87,13 +96,14 @@ export default {
 
       // store the handler for later removal
       this.mouseDownEvent = mouseDownEvent
+      return true
     },
     /**
      * Hide the modal.
      */
-    hide(emit = true) {
-      if (!this.open) {
-        return
+    async hide(emit = true, force = false) {
+      if (!this.open || this.closing) {
+        return false
       }
 
       const hasOpenChild = this.children.some((child) => child.open === true)
@@ -103,7 +113,22 @@ export default {
       // sure that if there is an open child (modal or context), it will not hide
       // the parent modal.
       if (hasOpenChild) {
-        return
+        return false
+      }
+
+      this.closing = true
+      if (!force && this.beforeClose !== null) {
+        let canClose
+        try {
+          canClose = (await this.beforeClose()) === true
+        } catch {
+          this.closing = false
+          return false
+        }
+        if (!canClose) {
+          this.closing = false
+          return false
+        }
       }
 
       // This is a temporary fix. What happens is the modal is opened by a context menu
@@ -114,6 +139,7 @@ export default {
       // want automatically.
       setTimeout(() => {
         this.open = false
+        this.closing = false
       })
 
       // cleanup
@@ -127,6 +153,7 @@ export default {
       if (emit) {
         this.$emit('hidden')
       }
+      return true
     },
     registerChild(child) {
       this.children.push(child)

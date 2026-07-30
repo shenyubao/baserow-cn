@@ -4,6 +4,41 @@
   height: 100%;
 }
 
+.rich-text-modal__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.rich-text-modal__save-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 0 0 auto;
+  color: $palette-neutral-700;
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.rich-text-modal__save-status--saving,
+.rich-text-modal__save-status--dirty {
+  color: $palette-neutral-900;
+}
+
+.rich-text-modal__save-status--error {
+  color: $palette-red-600;
+}
+
+.rich-text-modal__retry {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: $palette-blue-600;
+  cursor: pointer;
+  text-decoration: underline;
+}
+
 .rich-text-modal__editor {
   flex: 1 1 auto;
   min-height: 0;

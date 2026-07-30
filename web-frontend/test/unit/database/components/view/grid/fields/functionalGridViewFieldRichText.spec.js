@@ -1,9 +1,9 @@
 import { TestApp } from '@baserow/test/helpers/testApp'
-import { plainTextToMarkdown } from '@baserow/modules/core/editor/richTextClipboard'
 import FunctionalGridViewFieldRichText from '@baserow/modules/database/components/view/grid/fields/FunctionalGridViewFieldRichText'
+import { defineComponent } from 'vue'
 
-describe('FunctionalGridViewFieldRichText component', () => {
-  let testApp = null
+describe('FunctionalGridViewFieldRichText document block', () => {
+  let testApp
 
   beforeEach(() => {
     testApp = new TestApp()
@@ -13,56 +13,84 @@ describe('FunctionalGridViewFieldRichText component', () => {
     await testApp.afterEach()
   })
 
+  const field = {
+    id: 1,
+    type: 'long_text',
+    long_text_enable_rich_text: true,
+  }
+
   const mountComponent = (value) =>
     testApp.mount(FunctionalGridViewFieldRichText, {
-      props: { value, workspaceId: 10 },
+      props: { field, value },
     })
 
-  test('renders the Markdown preview', async () => {
-    const wrapper = await mountComponent('# Title\n\n**bold** and `code`')
+  test.each([
+    ['# Title\n\nBody', 'Title'],
+    ['- **Bold item**', 'Bold item'],
+    ['> A [link](https://baserow.io)', 'A link'],
+    ['![Photo alt](https://example.com/photo.png)', 'Photo alt'],
+  ])('derives a plain document title from Markdown', async (value, title) => {
+    const wrapper = await mountComponent(value)
 
-    expect(wrapper.find('h1').text()).toBe('Title')
-    expect(wrapper.find('strong').text()).toBe('bold')
-    expect(wrapper.find('code').text()).toBe('code')
-  })
-
-  test('renders every repeated blank line pasted from plain text', async () => {
-    const wrapper = await mountComponent(
-      plainTextToMarkdown('ciao\n\n\n\nmiao')
+    expect(wrapper.find('.grid-field-rich-text__document-title').text()).toBe(
+      title
     )
-
-    expect(wrapper.findAll('p').map((paragraph) => paragraph.text())).toEqual([
-      'ciao',
-      '',
-      '',
-      '',
-      'miao',
-    ])
-  })
-
-  test('renders links without href so unselected cells stay inert', async () => {
-    const wrapper = await mountComponent('[Baserow](https://baserow.io)')
-
-    const link = wrapper.find('a')
-    expect(link.exists()).toBe(true)
-    expect(link.attributes('href')).toBeUndefined()
-  })
-
-  test('truncates long values before rendering', async () => {
-    const wrapper = await mountComponent('x'.repeat(500))
-
-    const text = wrapper.text()
-    expect(text.endsWith('...')).toBe(true)
-    expect(text.length).toBeLessThanOrEqual(203)
-  })
-
-  test('keeps raw HTML in cell values inert', async () => {
-    const wrapper = await mountComponent(
-      '<script>window.hacked = true</script><img src="x" onerror="window.hacked = true">'
-    )
-
-    expect(wrapper.find('script').exists()).toBe(false)
+    expect(wrapper.find('h1').exists()).toBe(false)
     expect(wrapper.find('img').exists()).toBe(false)
-    expect(window.hacked).toBeUndefined()
+  })
+
+  test('shows the empty and untitled document labels', async () => {
+    const empty = await mountComponent('')
+    const imageWithoutAlt = await mountComponent(
+      '![](https://example.com/photo.png)'
+    )
+
+    expect(empty.find('.grid-field-rich-text__document-title').text()).toBe(
+      'richTextDocument.empty'
+    )
+    expect(
+      imageWithoutAlt.find('.grid-field-rich-text__document-title').text()
+    ).toBe('richTextDocument.untitled')
+  })
+
+  test('limits the title to 60 characters', async () => {
+    const wrapper = await mountComponent('x'.repeat(100))
+    const title = wrapper.find('.grid-field-rich-text__document-title').text()
+
+    expect(title).toHaveLength(60)
+    expect(title.endsWith('…')).toBe(true)
+  })
+
+  test('selects an unselected cell and opens the real editor with one click', async () => {
+    const openDocument = vi.fn()
+    const SelectedField = defineComponent({
+      template: '<div class="selected-field"></div>',
+      methods: { openDocument },
+    })
+    const Parent = defineComponent({
+      components: { FunctionalGridViewFieldRichText, SelectedField },
+      data: () => ({ selected: false }),
+      methods: {
+        selectCell() {
+          this.selected = true
+        },
+      },
+      template: `
+        <FunctionalGridViewFieldRichText
+          v-if="!selected"
+          :field="field"
+          value="Document"
+        />
+        <SelectedField v-else ref="selectedField" />
+      `,
+      setup: () => ({ field }),
+    })
+    const wrapper = await testApp.mount(Parent)
+
+    await wrapper.find('.grid-field-rich-text__document').trigger('click')
+    await wrapper.vm.$nextTick()
+
+    expect(wrapper.find('.selected-field').exists()).toBe(true)
+    expect(openDocument).toHaveBeenCalledOnce()
   })
 })

@@ -628,6 +628,35 @@
         "delete": "删除用户",
         "edit": "编辑{ username }"
     },
+    "richTextEditorFloatingMenu": {
+        "hierarchy": "层级",
+        "lists": "列表",
+        "paragraph": "正文",
+        "heading1": "一级标题",
+        "heading2": "二级标题",
+        "heading3": "三级标题",
+        "orderedList": "有序列表",
+        "unorderedList": "无序列表",
+        "code": "代码块",
+        "taskList": "待办列表"
+    },
+    "richTextEditorSlashCommands": {
+        "blockquote": "引用",
+        "horizontalRule": "分割线",
+        "image": "图片",
+        "noResults": "未找到匹配的指令"
+    },
+    "richTextDocument": {
+        "empty": "添加文档内容",
+        "untitled": "未命名文档",
+        "retry": "重试",
+        "saveState": {
+            "saved": "已保存",
+            "dirty": "未保存更改",
+            "saving": "保存中…",
+            "error": "保存失败"
+        }
+    },
     "adminDashboard": {
         "title": "仪表盘",
         "totals": "总计",

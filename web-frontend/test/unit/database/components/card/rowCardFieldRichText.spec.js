@@ -50,6 +50,17 @@ describe('RowCardFieldRichText component', () => {
     expect(wrapper.text()).toContain('and @99')
   })
 
+  test('renders a stored image instead of exposing its Markdown', async () => {
+    const wrapper = await mountComponent(
+      '![Diagram](https://files.example/diagram.png)'
+    )
+    const image = wrapper.find('img')
+
+    expect(image.attributes('src')).toBe('https://files.example/diagram.png')
+    expect(image.attributes('alt')).toBe('Diagram')
+    expect(wrapper.text()).not.toContain('![Diagram]')
+  })
+
   test('keeps raw HTML in cell values inert', async () => {
     const wrapper = await mountComponent(
       '<script>window.hacked = true</script><img src="x" onerror="window.hacked = true">'

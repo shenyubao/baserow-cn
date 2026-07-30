@@ -966,7 +966,14 @@ export default {
      * Called when a cell value has been updated. This can for example happen via the
      * row edit modal or when editing a cell directly in the grid.
      */
-    async updateValue({ field, row, value, oldValue }) {
+    async updateValue({
+      field,
+      row,
+      value,
+      oldValue,
+      onSuccess = null,
+      onError = null,
+    }) {
       try {
         await this.$store.dispatch(
           this.storePrefix + 'view/grid/updateRowValue',
@@ -981,7 +988,9 @@ export default {
             isRowOpenedInModal: this.isRowOpenedInModal,
           }
         )
+        onSuccess?.()
       } catch (error) {
+        onError?.(error)
         notifyIf(error, 'field')
       }
     },

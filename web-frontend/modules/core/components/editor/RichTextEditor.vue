@@ -20,7 +20,7 @@
       <RichTextEditorFloatingMenu
         ref="floatingMenu"
         :editor="editor"
-        :visible="floatingMenuVisible"
+        :visible="floatingMenuVisible && !slashMenuOpen"
         :append-to="resolvedMenuContainer"
         :scroll-target="scrollElement"
         :visibility-targets="visibilityElements"
@@ -33,6 +33,15 @@
         editorClass,
       ]"
       :editor="editor"
+    />
+    <input
+      v-if="canUploadImages"
+      ref="imageInput"
+      class="rich-text-editor__image-input"
+      type="file"
+      multiple
+      :accept="imageFileAccept"
+      @change="uploadSelectedImages"
     />
     <div v-if="loadings.length > 0" class="loading-spinner"></div>
   </div>
@@ -66,6 +75,10 @@ import { uuid } from '@baserow/modules/core/utils/string'
 import { notifyIf } from '@baserow/modules/core/utils/error'
 import { clone } from '@baserow/modules/core/utils/object'
 import suggestion from '@baserow/modules/core/editor/suggestion'
+import slashCommandSuggestion from '@baserow/modules/core/editor/slashCommandSuggestion'
+import { createSlashCommands } from '@baserow/modules/core/editor/richTextSlashCommands'
+import UserFileService from '@baserow/modules/core/services/userFile'
+import { IMAGE_FILE_TYPES } from '@baserow/modules/core/enums'
 
 export default {
   components: {
@@ -106,6 +119,18 @@ export default {
       type: Boolean,
       default: false,
     },
+    enableSlashCommands: {
+      type: Boolean,
+      default: true,
+    },
+    enableImages: {
+      type: Boolean,
+      default: true,
+    },
+    uploadFile: {
+      type: Function,
+      default: null,
+    },
     scrollableAreaElement: {
       type: [Object, Array, Function],
       default: null,
@@ -137,15 +162,33 @@ export default {
       scrollEventElements: [],
       visibilityElements: [],
       scrollAnimationFrame: null,
+      slashMenuOpen: false,
+      slashCommandElement: null,
     }
   },
   computed: {
     ...mapGetters({
       loggedUserId: 'auth/getUserId',
+      isAuthenticated: 'auth/isAuthenticated',
     }),
+    uploadFileFunction() {
+      if (this.uploadFile) {
+        return this.uploadFile
+      }
+      return this.isAuthenticated
+        ? UserFileService(this.$client).uploadFile
+        : null
+    },
     canUploadImages() {
-      const enableImages = false
-      return this.editable && this.enableRichTextFormatting && enableImages
+      return (
+        this.editable &&
+        this.enableRichTextFormatting &&
+        this.enableImages &&
+        typeof this.uploadFileFunction === 'function'
+      )
+    },
+    imageFileAccept() {
+      return IMAGE_FILE_TYPES.join(',')
     },
     // Body-level default: floating-ui's fixed strategy mis-positions under a
     // positioned ancestor. Keep the lookup lazy so server rendering never touches
@@ -185,6 +228,8 @@ export default {
       this.unregisterAutoCollapseFloatingMenuHandler()
       this.unregisterMenuScrollHandlers()
       this.unregisterResizeObserver()
+      this.slashMenuOpen = false
+      this.slashCommandElement = null
       if (this.editor && !this.editor.isDestroyed) {
         this.editor.destroy()
       }
@@ -237,6 +282,7 @@ export default {
       const extensions = this.enableRichTextFormatting
         ? createRichTextEditorExtensions({
             openLinksOnClick: !this.editable,
+            enableImages: this.enableImages,
           })
         : createPlainTextEditorExtensions()
 
@@ -266,7 +312,132 @@ export default {
           })
         )
       }
+
+      if (
+        this.editable &&
+        this.enableRichTextFormatting &&
+        this.enableSlashCommands
+      ) {
+        extensions.push(
+          createSlashCommands({
+            container: this.getResolvedMenuContainerElement(),
+            items: ({ query }) => this.getSlashCommandItems(query),
+            render: slashCommandSuggestion({
+              onOpenChange: (open, element) => {
+                this.slashMenuOpen = open
+                this.slashCommandElement = element
+              },
+            }).render,
+          })
+        )
+      }
       return extensions
+    },
+    getResolvedMenuContainerElement() {
+      const container = this.resolvedMenuContainer
+      return typeof container === 'function' ? container() : container
+    },
+    getSlashCommandItems(query = '') {
+      const setBlock =
+        (command) =>
+        ({ editor, range }) => {
+          const chain = editor.chain().focus().deleteRange(range).clearNodes()
+          command(chain).run()
+        }
+      const items = [
+        {
+          id: 'paragraph',
+          label: this.$t('richTextEditorFloatingMenu.paragraph'),
+          icon: 'baserow-icon-paragraph',
+          keywords: ['paragraph', 'text', 'p'],
+          command: setBlock((chain) => chain.setParagraph()),
+        },
+        {
+          id: 'heading1',
+          label: this.$t('richTextEditorFloatingMenu.heading1'),
+          icon: 'baserow-icon-heading-1',
+          keywords: ['heading', 'heading1', 'h1', 'title'],
+          command: setBlock((chain) => chain.setHeading({ level: 1 })),
+        },
+        {
+          id: 'heading2',
+          label: this.$t('richTextEditorFloatingMenu.heading2'),
+          icon: 'baserow-icon-heading-2',
+          keywords: ['heading', 'heading2', 'h2', 'subtitle'],
+          command: setBlock((chain) => chain.setHeading({ level: 2 })),
+        },
+        {
+          id: 'heading3',
+          label: this.$t('richTextEditorFloatingMenu.heading3'),
+          icon: 'baserow-icon-heading-3',
+          keywords: ['heading', 'heading3', 'h3', 'subtitle'],
+          command: setBlock((chain) => chain.setHeading({ level: 3 })),
+        },
+        {
+          id: 'unorderedList',
+          label: this.$t('richTextEditorFloatingMenu.unorderedList'),
+          icon: 'iconoir-list',
+          keywords: ['bullet', 'unordered', 'list', 'ul'],
+          command: setBlock((chain) => chain.toggleBulletList()),
+        },
+        {
+          id: 'orderedList',
+          label: this.$t('richTextEditorFloatingMenu.orderedList'),
+          icon: 'baserow-icon-ordered-list',
+          keywords: ['numbered', 'ordered', 'list', 'ol'],
+          command: setBlock((chain) => chain.toggleOrderedList()),
+        },
+        {
+          id: 'taskList',
+          label: this.$t('richTextEditorFloatingMenu.taskList'),
+          icon: 'iconoir-task-list',
+          keywords: ['task', 'todo', 'checklist'],
+          command: setBlock((chain) => chain.toggleTaskList()),
+        },
+        {
+          id: 'blockquote',
+          label: this.$t('richTextEditorSlashCommands.blockquote'),
+          icon: 'iconoir-quote',
+          keywords: ['quote', 'blockquote'],
+          command: setBlock((chain) => chain.toggleBlockquote()),
+        },
+        {
+          id: 'horizontalRule',
+          label: this.$t('richTextEditorSlashCommands.horizontalRule'),
+          icon: 'iconoir-minus',
+          keywords: ['divider', 'separator', 'rule', 'horizontal'],
+          command: setBlock((chain) => chain.setHorizontalRule()),
+        },
+        {
+          id: 'codeBlock',
+          label: this.$t('richTextEditorFloatingMenu.code'),
+          icon: 'iconoir-code',
+          keywords: ['code', 'codeblock'],
+          command: setBlock((chain) => chain.setCodeBlock()),
+        },
+      ]
+
+      if (this.canUploadImages) {
+        items.push({
+          id: 'image',
+          label: this.$t('richTextEditorSlashCommands.image'),
+          icon: 'iconoir-media-image',
+          keywords: ['image', 'picture', 'photo'],
+          command: ({ editor, range }) => {
+            editor.chain().focus().deleteRange(range).run()
+            this.$nextTick(() => this.$refs.imageInput?.click())
+          },
+        })
+      }
+
+      const normalizedQuery = query.trim().toLocaleLowerCase()
+      return normalizedQuery
+        ? items.filter(({ label, keywords }) =>
+            [label, ...keywords].some((value) =>
+              `${value}`.toLocaleLowerCase().includes(normalizedQuery)
+            )
+          )
+        : items
     },
     createEditor() {
       const extensions = this.getConfiguredExtensions()
@@ -291,10 +462,19 @@ export default {
             const copiedFromRichTextEditor =
               this.enableRichTextFormatting &&
               isRichTextEditorClipboard(plainText)
+            if (copiedFromRichTextEditor) {
+              const slice = parseMarkdownClipboard(
+                this.editor,
+                plainText,
+                false
+              )
+              view.dispatch(
+                view.state.tr.replaceSelection(slice).scrollIntoView()
+              )
+              return true
+            }
             const resolvedClipboardMarkdown =
-              this.enableRichTextFormatting &&
-              !copiedFromRichTextEditor &&
-              this.clipboardMarkdownResolver
+              this.enableRichTextFormatting && this.clipboardMarkdownResolver
                 ? this.clipboardMarkdownResolver(plainText)
                 : null
             if (typeof resolvedClipboardMarkdown === 'string') {
@@ -308,12 +488,9 @@ export default {
               )
               return true
             }
-            const gridCellText = copiedFromRichTextEditor
-              ? null
-              : decodeQuotedGridCell(plainText)
+            const gridCellText = decodeQuotedGridCell(plainText)
             const plainTextWithBlankLines =
               this.enableRichTextFormatting &&
-              !copiedFromRichTextEditor &&
               !event.clipboardData.getData('text/html') &&
               /\r?\n[\t ]*\r?\n/.test(plainText)
                 ? plainText
@@ -469,7 +646,9 @@ export default {
     isEventFromMenu(event) {
       return (
         this.$refs.bubbleMenu?.isEventTargetInside(event) ||
-        this.$refs.floatingMenu?.isEventTargetInside(event)
+        this.$refs.floatingMenu?.isEventTargetInside(event) ||
+        isElement(this.slashCommandElement, event.target) ||
+        isElement(this.slashCommandElement, event.relatedTarget)
       )
     },
     isEventTargetInside(event) {
@@ -478,22 +657,39 @@ export default {
       )
     },
     addImages(imageFiles) {
-      for (const image of imageFiles) {
-        this.editor.commands.setImage({
-          src: image.url,
-          alt: image.original_name.split('.')[0],
-        })
-      }
+      this.editor.commands.insertContent(
+        imageFiles.map((image) => ({
+          type: 'image',
+          attrs: {
+            src: image.url,
+            alt: image.original_name.replace(/\.[^/.]+$/, ''),
+          },
+        }))
+      )
     },
     async dropImage(event) {
       const files = [...event.dataTransfer.items].map((item) =>
         item.getAsFile()
       )
-      const images = files.filter((file) => file?.type.startsWith('image/'))
+      const images = files.filter((file) =>
+        IMAGE_FILE_TYPES.includes(file?.type)
+      )
       if (images.length === 0) {
         return
       }
       await this.uploadFiles(images)
+    },
+    async uploadSelectedImages(event) {
+      const images = [...event.target.files].filter((file) =>
+        IMAGE_FILE_TYPES.includes(file.type)
+      )
+      try {
+        if (images.length > 0) {
+          await this.uploadFiles(images)
+        }
+      } finally {
+        event.target.value = ''
+      }
     },
     async uploadFiles(fileArray) {
       this.dragging = false
@@ -510,6 +706,7 @@ export default {
         this.loadings.push({ id: file.id })
       })
 
+      const uploadedImages = []
       // Now upload the files one by one to not overload the backend. When finished,
       // regardless of is has succeeded, the loading state for that file can be removed
       // because it has already been added as a file.
@@ -517,16 +714,20 @@ export default {
         const id = fileObj.id
         const file = fileObj.file
 
-        // FIXME: provide uploadUserFile as prop
         try {
-          const { data } = await this.uploadUserFile(file)
-          this.addImages([data])
+          const { data } = await this.uploadFileFunction(file)
+          uploadedImages.push(data)
         } catch (error) {
           notifyIf(error, 'userFile')
+        } finally {
+          const index = this.loadings.findIndex((l) => l.id === id)
+          if (index !== -1) {
+            this.loadings.splice(index, 1)
+          }
         }
-
-        const index = this.loadings.findIndex((l) => l.id === id)
-        this.loadings.splice(index, 1)
+      }
+      if (uploadedImages.length > 0) {
+        this.addImages(uploadedImages)
       }
     },
     dragEnter(event) {
@@ -537,7 +738,7 @@ export default {
       this.dragTarget = event.target
     },
     dragLeave(event) {
-      if (this.dragTarget === event.target && !this.canUploadImages) {
+      if (this.dragTarget === event.target && this.canUploadImages) {
         event.stopPropagation()
         event.preventDefault()
         this.dragging = false

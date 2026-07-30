@@ -58,6 +58,34 @@ describe('LongTextFieldType rich text switching', () => {
     expect(defaultComponent.component).toBe(RowEditFieldRichText)
   })
 
+  test('injects the public form upload service into rich text fields', async () => {
+    const post = vi.fn().mockResolvedValue({ data: { url: 'uploaded' } })
+    const progress = vi.fn()
+    const file = new File(['image'], 'photo.png', { type: 'image/png' })
+    const components = fieldType.getFormViewFieldComponents(richField, {
+      $client: { post },
+      $store: {
+        getters: {
+          'page/view/public/getAuthToken': 'public-token',
+        },
+      },
+      slug: 'public-form',
+    })
+    const defaultComponent = Object.values(components)[0]
+
+    await defaultComponent.properties.uploadFile(file, progress)
+
+    expect(post).toHaveBeenCalledOnce()
+    const [url, formData, config] = post.mock.calls[0]
+    expect(url).toBe('/database/views/form/public-form/upload-file/')
+    expect(formData.get('file')).toBe(file)
+    expect(config.onUploadProgress).toBe(progress)
+    expect(config.headers).toMatchObject({
+      'Content-Type': 'multipart/form-data',
+    })
+    expect(config.headers).toHaveProperty('Baserow-View-Authorization')
+  })
+
   test('rich text fields cannot be grouped by', () => {
     expect(fieldType.getCanGroupByInView(richField)).toBe(false)
     expect(fieldType.getCanGroupByInView(plainField)).toBe(true)

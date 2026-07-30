@@ -207,12 +207,13 @@ export default {
     setState(value) {
       this.$emit('set-state', value)
     },
-    update(value, oldValue) {
+    update(value, oldValue, callbacks = {}) {
       this.$emit('update', {
         row: this.row,
         field: this.field,
         value,
         oldValue,
+        ...callbacks,
       })
     },
     paste(event) {

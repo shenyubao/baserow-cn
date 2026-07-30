@@ -1,196 +1,296 @@
-<!-- eslint-disable vue/no-v-html -->
 <template>
   <div
     ref="cell"
     class="grid-view__cell grid-field-rich-text__cell active"
-    :class="{
-      editing: opened && !isModalOpen(),
-      'field-rich-text--preview': !opened || isModalOpen(),
-      invalid: editing && !isModalOpen() && !isValid(),
-    }"
     @contextmenu="stopContextIfEditing($event)"
   >
-    <div
-      v-if="!opened || isModalOpen()"
-      class="grid-field-rich-text__cell-content"
+    <button
+      type="button"
+      class="grid-field-rich-text__document"
       :class="{
-        'grid-field-rich-text__cell-content--preview': !opened || isModalOpen(),
+        'grid-field-rich-text__document--empty': !hasDocumentContent,
       }"
-      v-html="formattedValue"
-    />
-    <RichTextEditor
-      v-else
-      ref="input"
-      v-model="richCopy"
-      v-prevent-parent-scroll="editing"
-      class="grid-field-rich-text__textarea"
-      :class="{ 'grid-field-rich-text__textarea--resizable': editing }"
-      :editable="editing && !isModalOpen()"
-      :enable-rich-text-formatting="true"
-      :mentionable-users="workspace ? workspace.users : null"
-      :thin-scrollbar="true"
-      :menu-container="getMenuContainer"
-      :scrollable-area-element="getScrollableAreaElement"
-      :clipboard-markdown-resolver="resolveClipboardMarkdown"
-    />
-    <i
-      v-if="editing && !isModalOpen()"
-      class="baserow-icon-enlarge grid-field-rich-text__textarea-expand-icon"
-      @click="($refs.expandedModal.toggle(), resetCellSize())"
-    />
-    <div
-      v-show="editing && !isModalOpen() && !isValid()"
-      class="grid-view__cell-error align-right"
+      @click.stop.prevent="openDocument"
     >
-      {{ getError() }}
-    </div>
+      <i class="iconoir-page-edit grid-field-rich-text__document-icon"></i>
+      <span class="grid-field-rich-text__document-title">
+        {{ documentBlockTitle }}
+      </span>
+      <i
+        class="iconoir-nav-arrow-right grid-field-rich-text__document-open-icon"
+      ></i>
+    </button>
     <FieldRichTextModal
       ref="expandedModal"
       v-model="richCopy"
       :field="field"
       :error="getModalError()"
       :mentionable-users="workspace ? workspace.users : null"
+      :read-only="readOnly"
+      :save-state="saveState"
+      :before-close="beforeModalClose"
       @hidden="onExpandedModalHidden"
+      @retry="retrySave"
     />
   </div>
 </template>
 
 <script>
-import RichTextEditor from '@baserow/modules/core/components/editor/RichTextEditor.vue'
 import gridField from '@baserow/modules/database/mixins/gridField'
 import gridFieldInput from '@baserow/modules/database/mixins/gridFieldInput'
 import FieldRichTextModal from '@baserow/modules/database/components/view/FieldRichTextModal'
-import { parseMarkdown } from '@baserow/modules/core/editor/markdown'
-import { getRichTextClipboardContent } from '@baserow/modules/database/utils/clipboard'
+import { getRichTextDocumentTitle } from '@baserow/modules/core/editor/markdown'
+
+const AUTOSAVE_DELAY_MS = 1500
 
 export default {
-  components: { RichTextEditor, FieldRichTextModal },
+  components: { FieldRichTextModal },
   mixins: [gridField, gridFieldInput],
+  emits: ['add-keep-alive', 'remove-keep-alive', 'update'],
   data() {
     return {
-      // local copy of the value storing the JSON representation of the rich text editor
       richCopy: '',
-      hasEdits: false,
+      saveState: 'saved',
+      lastSavedValue: '',
+      activeSaveValue: null,
+      saveLoopPromise: null,
+      saveTimer: null,
+      hasLocalChanges: false,
+      syncingRichCopy: false,
+      ownSaveValues: [],
     }
   },
   computed: {
-    formattedValue() {
-      return parseMarkdown(this.value, {
-        openLinkOnClick: true,
-        workspaceUsers: this.workspace ? this.workspace.users : null,
-        loggedUserId: this.$store.getters['auth/getUserId'],
-      })
-    },
     workspace() {
       return this.$store.getters['workspace/get'](this.workspaceId)
+    },
+    hasDocumentContent() {
+      return Boolean(`${this.value || ''}`.trim())
+    },
+    documentBlockTitle() {
+      const title = getRichTextDocumentTitle(this.value)
+      if (title) {
+        return title
+      }
+      return this.$t(
+        this.hasDocumentContent
+          ? 'richTextDocument.untitled'
+          : 'richTextDocument.empty'
+      )
     },
   },
   watch: {
     value: {
       handler(value) {
-        this.richCopy = value || ''
+        const normalizedValue = value || ''
+        if (!this.opened) {
+          this.setRichCopy(normalizedValue)
+          this.lastSavedValue = normalizedValue
+          return
+        }
+
+        const ownSaveIndex = this.ownSaveValues.indexOf(normalizedValue)
+        if (ownSaveIndex !== -1) {
+          this.ownSaveValues.splice(ownSaveIndex, 1)
+          return
+        }
+
+        if (!this.hasLocalChanges && this.saveLoopPromise === null) {
+          this.setRichCopy(normalizedValue)
+          this.lastSavedValue = normalizedValue
+        }
       },
       immediate: true,
     },
-    editing(editing) {
-      this.hasEdits = false
-      if (!editing) {
-        this.richCopy = this.value || ''
-      }
-    },
     richCopy() {
-      if (this.editing) {
-        this.hasEdits = true
+      if (!this.opened || this.readOnly || this.syncingRichCopy) {
+        return
       }
+      this.hasLocalChanges = true
+      this.saveState = this.saveLoopPromise ? 'saving' : 'dirty'
+      this.scheduleAutosave()
     },
   },
+  beforeUnmount() {
+    this.clearAutosaveTimer()
+  },
   methods: {
-    resolveClipboardMarkdown: getRichTextClipboardContent,
-    getMenuContainer() {
-      return document.body
+    setRichCopy(value) {
+      this.syncingRichCopy = true
+      this.richCopy = value || ''
+      this.$nextTick(() => {
+        this.syncingRichCopy = false
+      })
     },
-    getScrollableAreaElement() {
-      return this.$el?.closest('.grid-view__body') ?? null
-    },
-    isModalOpen() {
-      return this.$refs.expandedModal?.isOpen()
-    },
-    scrollHeight() {
-      return {
-        sh: this.$refs.container.scrollHeight,
-        st: this.$refs.container.scrollTop,
-      }
-    },
-    cancel() {
-      // While the modal is open it owns closing (it blocks close on invalid content).
+    openDocument() {
       if (this.isModalOpen()) {
         return
       }
-      if (!this.isValid()) {
-        this.opened = false
-        this.editing = false
+      this.clearAutosaveTimer()
+      this.lastSavedValue = this.value || ''
+      this.ownSaveValues = []
+      this.hasLocalChanges = false
+      this.saveState = 'saved'
+      this.$emit('add-keep-alive')
+      this.opened = true
+      this.editing = !this.readOnly
+      this.setRichCopy(this.lastSavedValue)
+      this.$nextTick(() => this.$refs.expandedModal.show())
+    },
+    edit(value = null, event = null) {
+      if (value === '' && event?.type === 'keydown' && event.key !== 'Enter') {
         return
       }
-      return this.save()
+      this.openDocument()
     },
-    getError() {
-      if (!this.editing) {
-        return this.getValidationError(this.value)
-      }
-      const ref = this.isModalOpen() ? 'expandedModal' : 'input'
-      return this.getValidationError(this.$refs[ref]?.serializeToMarkdown())
+    isModalOpen() {
+      return this.$refs.expandedModal?.isOpen() ?? false
+    },
+    getCurrentMarkdown() {
+      return (
+        this.$refs.expandedModal?.serializeToMarkdown() ??
+        (typeof this.richCopy === 'string' ? this.richCopy : '')
+      )
     },
     getModalError() {
-      return this.isModalOpen() ? this.getError() : null
+      return this.isModalOpen()
+        ? this.getValidationError(this.getCurrentMarkdown())
+        : null
     },
-    beforeSave() {
-      // Reserializing an untouched legacy value could rewrite it on mere blur.
-      if (!this.hasEdits) {
-        return this.value
+    scheduleAutosave() {
+      this.clearAutosaveTimer()
+      this.saveTimer = setTimeout(() => {
+        this.saveTimer = null
+        this.saveLatestValue()
+      }, AUTOSAVE_DELAY_MS)
+    },
+    clearAutosaveTimer() {
+      if (this.saveTimer !== null) {
+        clearTimeout(this.saveTimer)
+        this.saveTimer = null
       }
-      const ref = this.isModalOpen() ? 'expandedModal' : 'input'
-      return this.$refs[ref].serializeToMarkdown()
     },
-    afterEdit() {
-      this.$nextTick(() => {
-        this.$refs.input.focus()
+    emitSave(value, oldValue) {
+      return new Promise((resolve) => {
+        let settled = false
+        const settle = (success) => {
+          if (!settled) {
+            settled = true
+            resolve(success)
+          }
+        }
+        this.$emit('update', value, oldValue, {
+          onSuccess: () => settle(true),
+          onError: () => settle(false),
+        })
       })
     },
+    async runSaveLoop() {
+      while (this.isModalOpen()) {
+        const value = this.getCurrentMarkdown()
+        if (this.getValidationError(value) !== null) {
+          this.saveState = 'dirty'
+          return false
+        }
+        if (value === this.lastSavedValue) {
+          this.hasLocalChanges = false
+          this.saveState = 'saved'
+          return true
+        }
+
+        this.saveState = 'saving'
+        this.activeSaveValue = value
+        this.ownSaveValues.push(value)
+        if (this.ownSaveValues.length > 20) {
+          this.ownSaveValues.shift()
+        }
+        const success = await this.emitSave(value, this.lastSavedValue)
+        this.activeSaveValue = null
+
+        if (!success) {
+          this.clearAutosaveTimer()
+          this.hasLocalChanges = true
+          this.saveState = 'error'
+          return false
+        }
+
+        this.lastSavedValue = value
+        const latestValue = this.getCurrentMarkdown()
+        if (latestValue === this.lastSavedValue) {
+          this.hasLocalChanges = false
+          this.saveState = 'saved'
+          return true
+        }
+        this.clearAutosaveTimer()
+        this.hasLocalChanges = true
+      }
+      return true
+    },
+    saveLatestValue() {
+      this.clearAutosaveTimer()
+      if (this.readOnly) {
+        return Promise.resolve(true)
+      }
+      if (this.saveLoopPromise !== null) {
+        return this.saveLoopPromise
+      }
+
+      this.saveLoopPromise = this.runSaveLoop().finally(() => {
+        this.saveLoopPromise = null
+      })
+      return this.saveLoopPromise
+    },
+    retrySave() {
+      this.saveState = 'dirty'
+      return this.saveLatestValue()
+    },
+    async beforeModalClose() {
+      this.clearAutosaveTimer()
+      if (this.readOnly) {
+        return true
+      }
+      return await this.saveLatestValue()
+    },
     onExpandedModalHidden() {
-      this.preventNextUnselect = true
-      if (!this.isValid()) {
-        this.opened = false
-        this.editing = false
+      this.clearAutosaveTimer()
+      this.opened = false
+      this.editing = false
+      this.hasLocalChanges = false
+      this.saveState = 'saved'
+      this.activeSaveValue = null
+      this.saveLoopPromise = null
+      this.ownSaveValues = []
+      this.setRichCopy(this.value || '')
+      this.lastSavedValue = this.value || ''
+      this.$emit('remove-keep-alive')
+    },
+    cancel() {
+      if (this.isModalOpen()) {
         return
       }
-      this.save()
+      return this.$super(gridFieldInput).cancel()
+    },
+    beforeUnSelect() {
+      if (this.isModalOpen()) {
+        document.body.removeEventListener('keydown', this.keydownListener)
+        return
+      }
+      return this.$super(gridFieldInput).beforeUnSelect()
     },
     onPaste() {
-      // Prevent the grid paste handler from intercepting TipTap editor pastes.
-      return this.editing
+      return this.isModalOpen()
+    },
+    canKeyDown() {
+      return !this.isModalOpen()
+    },
+    canSelectNext() {
+      return !this.isModalOpen()
     },
     canSaveByPressingEnter() {
       return false
     },
-    resetCellSize() {
-      // remove any custom width and height set by the user resizing the cell
-      this.$refs.input.$el.style.width = ''
-      this.$refs.input.$el.style.height = ''
-    },
-    canUnselectByClickingOutside(event) {
-      // The RichTextEditorBubbleMenuContext component is a context menu and so it's not
-      // a direct child of the RichTextEditorBubbleMenu component. This means that the
-      // when you click on an item, we have to prevent the next unselect event from
-      // happening otherwise the cell will lose focus and the editor will close.
-      if (this.preventNextUnselect) {
-        this.preventNextUnselect = false
-        return false
-      }
-
-      return (
-        !this.editing ||
-        (!this.$refs.input?.isEventTargetInside(event) && !this.isModalOpen())
-      )
+    canUnselectByClickingOutside() {
+      return !this.isModalOpen()
     },
   },
 }

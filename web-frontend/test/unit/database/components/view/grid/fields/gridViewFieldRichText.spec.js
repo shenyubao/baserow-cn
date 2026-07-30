@@ -1,19 +1,20 @@
+import { flushPromises } from '@vue/test-utils'
+
 import { TestApp } from '@baserow/test/helpers/testApp'
 import GridViewFieldRichText from '@baserow/modules/database/components/view/grid/fields/GridViewFieldRichText'
 import FieldRichTextModal from '@baserow/modules/database/components/view/FieldRichTextModal'
-import RichTextEditor from '@baserow/modules/core/components/editor/RichTextEditor'
 
-// Stubbing the tiptap-backed editor keeps the test focused on the modal flow. Like
-// the real editor, its serialized output reflects live content, not the lagging prop.
 const RichTextEditorStub = {
   name: 'RichTextEditor',
   props: {
     modelValue: { type: [String, Object], default: '' },
+    editable: { type: Boolean, default: true },
     menuContainer: { type: [Object, Function], default: undefined },
     scrollableAreaElement: {
       type: [Object, Array, Function],
       default: null,
     },
+    uploadFile: { type: Function, default: null },
   },
   emits: ['update:modelValue'],
   data() {
@@ -40,21 +41,8 @@ const RichTextEditorStub = {
   },
 }
 
-describe('GridViewFieldRichText component', () => {
-  let testApp = null
-
-  beforeEach(() => {
-    testApp = new TestApp()
-    const app = testApp.getApp()
-    app.$config.public = {
-      ...app.$config.public,
-      baserowMaxFieldTextLength: 10,
-    }
-  })
-
-  afterEach(async () => {
-    await testApp.afterEach()
-  })
+describe('GridViewFieldRichText document editor', () => {
+  let testApp
 
   const field = {
     id: 1,
@@ -65,6 +53,21 @@ describe('GridViewFieldRichText component', () => {
     long_text_enable_rich_text: true,
     _: { loading: false },
   }
+
+  beforeEach(() => {
+    vi.useFakeTimers()
+    testApp = new TestApp()
+    const app = testApp.getApp()
+    app.$config.public = {
+      ...app.$config.public,
+      baserowMaxFieldTextLength: 10,
+    }
+  })
+
+  afterEach(async () => {
+    vi.useRealTimers()
+    await testApp.afterEach()
+  })
 
   const mountComponent = (props = {}) =>
     testApp.mount(GridViewFieldRichText, {
@@ -80,214 +83,202 @@ describe('GridViewFieldRichText component', () => {
       global: { stubs: { RichTextEditor: RichTextEditorStub } },
     })
 
-  const editAndExpand = async (wrapper) => {
-    wrapper.vm.edit()
-    await wrapper.vm.$nextTick()
-    wrapper.vm.$refs.expandedModal.toggle()
-    await wrapper.vm.$nextTick()
+  const openDocument = async (wrapper) => {
+    await wrapper.find('.grid-field-rich-text__document').trigger('click')
+    await flushPromises()
   }
 
-  test('expanding into the modal opens it without breaking validation', async () => {
-    const wrapper = await mountComponent()
-    wrapper.vm.edit()
-    await wrapper.vm.$nextTick()
+  const getEditor = (wrapper) =>
+    wrapper.findComponent(FieldRichTextModal).findComponent(RichTextEditorStub)
 
-    // The modal editor only mounts on the next tick, so validation running during
-    // this render must not assume it exists. Regression for the crash on open.
-    wrapper.vm.$refs.expandedModal.toggle()
-    expect(() => wrapper.vm.getError()).not.toThrow()
+  const editContent = async (wrapper, value) => {
+    getEditor(wrapper).vm.setContent(value)
+    await flushPromises()
+  }
 
-    await wrapper.vm.$nextTick()
+  const resolveSave = async (wrapper, index = -1) => {
+    const saves = wrapper.emitted('update')
+    const save = index === -1 ? saves.at(-1) : saves[index]
+    save[2].onSuccess()
+    await flushPromises()
+  }
+
+  test('renders a document block title and opens on a single click', async () => {
+    const wrapper = await mountComponent({ value: '# Project **notes**' })
+
+    expect(wrapper.find('.grid-field-rich-text__document-title').text()).toBe(
+      'Project notes'
+    )
+    expect(wrapper.find('.rich-text-editor-stub').exists()).toBe(false)
+
+    await openDocument(wrapper)
+
     expect(wrapper.vm.isModalOpen()).toBe(true)
+    expect(getEditor(wrapper).exists()).toBe(true)
+    expect(wrapper.emitted('add-keep-alive')).toHaveLength(1)
+  })
+
+  test('opens with Enter and F2 but ignores ordinary character replacement', async () => {
+    const wrapper = await mountComponent()
+
+    wrapper.vm.edit('', { type: 'keydown', key: 'a' })
+    await flushPromises()
+    expect(wrapper.vm.isModalOpen()).toBe(false)
+    expect(wrapper.emitted('update')).toBeUndefined()
+
+    wrapper.vm.edit('', { type: 'keydown', key: 'Enter' })
+    await flushPromises()
+    expect(wrapper.vm.isModalOpen()).toBe(true)
+    document.body.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })
+    )
+    expect(wrapper.emitted('update')).toBeUndefined()
+
+    await wrapper.vm.$refs.expandedModal.hide()
+    await vi.runAllTimersAsync()
+    expect(wrapper.emitted('remove-keep-alive')).toHaveLength(1)
+    wrapper.vm.edit(null, { type: 'keydown', key: 'F2' })
+    await flushPromises()
+    expect(wrapper.vm.isModalOpen()).toBe(true)
+  })
+
+  test('autosaves once after 1.5 seconds and only sends the latest content', async () => {
+    const wrapper = await mountComponent()
+    await openDocument(wrapper)
+
+    await editContent(wrapper, 'first')
+    await vi.advanceTimersByTimeAsync(1000)
+    await editContent(wrapper, 'latest')
+    await vi.advanceTimersByTimeAsync(1499)
+    expect(wrapper.emitted('update')).toBeUndefined()
+
+    await vi.advanceTimersByTimeAsync(1)
+    expect(wrapper.emitted('update')).toHaveLength(1)
+    expect(wrapper.emitted('update')[0].slice(0, 2)).toEqual([
+      'latest',
+      'hello',
+    ])
+
+    await resolveSave(wrapper)
+    expect(wrapper.vm.saveState).toBe('saved')
+  })
+
+  test('coalesces edits made while a save request is in flight', async () => {
+    const wrapper = await mountComponent()
+    await openDocument(wrapper)
+
+    await editContent(wrapper, 'first')
+    await vi.advanceTimersByTimeAsync(1500)
+    expect(wrapper.emitted('update')).toHaveLength(1)
+
+    await editContent(wrapper, 'second')
+    await editContent(wrapper, 'latest')
+    expect(wrapper.emitted('update')).toHaveLength(1)
+
+    await resolveSave(wrapper, 0)
+    expect(wrapper.emitted('update')).toHaveLength(2)
+    expect(wrapper.emitted('update')[1].slice(0, 2)).toEqual([
+      'latest',
+      'first',
+    ])
+
+    await resolveSave(wrapper, 1)
+    expect(wrapper.vm.saveState).toBe('saved')
+  })
+
+  test('does not save unchanged, read-only, or invalid content', async () => {
+    const wrapper = await mountComponent()
+    await openDocument(wrapper)
+    await vi.advanceTimersByTimeAsync(1500)
+    expect(wrapper.emitted('update')).toBeUndefined()
+
+    await editContent(wrapper, 'x'.repeat(11))
+    await vi.advanceTimersByTimeAsync(1500)
+    expect(wrapper.emitted('update')).toBeUndefined()
     expect(
       wrapper
         .findComponent(FieldRichTextModal)
-        .find('.rich-text-editor-stub')
-        .exists()
-    ).toBe(true)
-  })
-
-  test('closing the modal saves the value edited inside it', async () => {
-    const wrapper = await mountComponent()
-    await editAndExpand(wrapper)
-
-    wrapper
-      .findComponent(FieldRichTextModal)
-      .findComponent(RichTextEditorStub)
-      .vm.setContent('world')
-    await wrapper.vm.$nextTick()
-
-    wrapper.vm.$refs.expandedModal.hide()
-    await wrapper.vm.$nextTick()
-
-    expect(wrapper.emitted('update')[0]).toEqual(['world', 'hello'])
-  })
-
-  test('shows the max-length error in the inline cell editor', async () => {
-    const wrapper = await mountComponent()
-    wrapper.vm.edit()
-    await wrapper.vm.$nextTick()
-
-    wrapper.findComponent(RichTextEditorStub).vm.setContent('x'.repeat(15))
-    await wrapper.vm.$nextTick()
-
-    const error = wrapper.find('.grid-view__cell-error')
-    expect(error.exists()).toBe(true)
-    expect(error.isVisible()).toBe(true)
-    expect(error.text()).toBe('fieldErrors.maxCharsExceeded')
-  })
-
-  test('does not save when editing ends without any edits', async () => {
-    const wrapper = await mountComponent()
-    wrapper.vm.edit()
-    await wrapper.vm.$nextTick()
-
-    wrapper.vm.cancel()
-    await wrapper.vm.$nextTick()
-
-    expect(wrapper.emitted('update')).toBeUndefined()
-  })
-
-  test('lets TipTap handle paste events while editing', async () => {
-    const wrapper = await mountComponent()
-
-    expect(wrapper.vm.onPaste()).toBe(false)
-
-    wrapper.vm.edit()
-    await wrapper.vm.$nextTick()
-
-    expect(wrapper.vm.onPaste()).toBe(true)
-  })
-
-  test('parses a copied rich text grid cell when pasting while editing', async () => {
-    const markdown = '# title\n\n\n\nciao\n\n\n\nmiao\n\n&nbsp;'
-    const gridBody = document.createElement('div')
-    gridBody.className = 'grid-view__body'
-    document.body.appendChild(gridBody)
-
-    const wrapper = await testApp.mount(GridViewFieldRichText, {
-      attachTo: gridBody,
-      props: {
-        field,
-        value: '',
-        selected: true,
-        readOnly: false,
-        storePrefix: 'page/',
-        workspaceId: 10,
-      },
-      global: {
-        stubs: {
-          FieldRichTextModal: {
-            template: '<div></div>',
-            methods: { isOpen: () => false },
-          },
-        },
-      },
-    })
-    const copyData = wrapper.vm.prepareValuesForCopy(
-      [field],
-      [{ field_1: markdown }]
-    )
-    const { tsvData } = wrapper.vm.formatClipboardDataAndStoreRichCopy(copyData)
-
-    expect(tsvData).toBe(`"${markdown}"`)
-
-    wrapper.vm.edit()
-    await new Promise((resolve) => setTimeout(resolve))
-
-    const editor = wrapper.findComponent(RichTextEditor)
-    await editor.find('.tiptap').trigger('paste', {
-      clipboardData: {
-        getData: (type) => (type === 'text/plain' ? tsvData : ''),
-      },
-    })
-
-    expect(editor.find('h1').text()).toBe('title')
-    expect(editor.findAll('.tiptap p').map((node) => node.text())).toEqual([
-      'ciao',
-      '',
-      'miao',
-      '',
-    ])
-    expect(editor.find('.tiptap').text()).not.toContain('&nbsp;')
-    expect(editor.vm.serializeToMarkdown()).toBe(
-      '# title\n\nciao\n\n\n\nmiao\n\n&nbsp;'
-    )
-    gridBody.remove()
-  })
-
-  test('moves the floating menu when the grid scrolls', async () => {
-    const gridBody = document.createElement('div')
-    gridBody.className = 'grid-view__body'
-    document.body.appendChild(gridBody)
-
-    const wrapper = await testApp.mount(GridViewFieldRichText, {
-      attachTo: gridBody,
-      props: {
-        field,
-        value: 'hello',
-        selected: true,
-        readOnly: false,
-        storePrefix: 'page/',
-        workspaceId: 10,
-      },
-      global: {
-        stubs: {
-          FieldRichTextModal: {
-            template: '<div></div>',
-            methods: { isOpen: () => false },
-          },
-        },
-      },
-    })
-    wrapper.vm.edit()
-    await new Promise((resolve) => setTimeout(resolve))
-
-    const editor = wrapper.findComponent(RichTextEditor)
-    let selectionTop = 200
-    let coordinateReads = 0
-    editor.vm.editor.view.coordsAtPos = () => {
-      coordinateReads++
-      return {
-        top: selectionTop,
-        bottom: selectionTop + 20,
-        left: 700,
-        right: 700,
-      }
-    }
-    editor.vm.editor.commands.focus()
-    editor.vm.editor.commands.setTextSelection(1)
-    editor.vm.$refs.root.dispatchEvent(new Event('scroll'))
-    await new Promise((resolve) => setTimeout(resolve, 30))
-
-    const initialCoordinateReads = coordinateReads
-    selectionTop = 120
-    gridBody.dispatchEvent(new Event('scroll'))
-    await new Promise((resolve) => setTimeout(resolve, 30))
-
-    expect(coordinateReads).toBeGreaterThan(initialCoordinateReads)
-    gridBody.remove()
-  })
-
-  test('shows the error and blocks closing while the modal value is over the limit', async () => {
-    const wrapper = await mountComponent()
-    await editAndExpand(wrapper)
-    const modal = wrapper.findComponent(FieldRichTextModal)
-
-    modal.findComponent(RichTextEditorStub).vm.setContent('x'.repeat(15))
-    await wrapper.vm.$nextTick()
-
-    const error = modal.find('.rich-text-modal__alert')
-    expect(error.exists()).toBe(true)
-    expect(error.text()).toBe('fieldErrors.maxCharsExceeded')
-    // The close affordance is removed while invalid, so the modal cannot be closed.
-    expect(modal.find('.modal__close').exists()).toBe(false)
+        .find('.rich-text-modal__alert')
+        .text()
+    ).toBe('fieldErrors.maxCharsExceeded')
+    await expect(wrapper.vm.$refs.expandedModal.hide()).resolves.toBe(false)
     expect(wrapper.vm.isModalOpen()).toBe(true)
 
-    modal.findComponent(RichTextEditorStub).vm.setContent('ok')
-    await wrapper.vm.$nextTick()
+    const readOnlyWrapper = await mountComponent({ readOnly: true })
+    await openDocument(readOnlyWrapper)
+    expect(getEditor(readOnlyWrapper).props('editable')).toBe(false)
+    await vi.advanceTimersByTimeAsync(1500)
+    expect(readOnlyWrapper.emitted('update')).toBeUndefined()
+  })
 
-    expect(modal.find('.rich-text-modal__alert').exists()).toBe(false)
-    expect(modal.find('.modal__close').exists()).toBe(true)
+  test('keeps local edits when an optimistic prop update arrives', async () => {
+    const wrapper = await mountComponent()
+    await openDocument(wrapper)
+
+    await editContent(wrapper, 'first')
+    await vi.advanceTimersByTimeAsync(1500)
+    await editContent(wrapper, 'latest')
+    await wrapper.setProps({ value: 'first' })
+
+    expect(getEditor(wrapper).vm.content).toBe('latest')
+
+    await resolveSave(wrapper, 0)
+    expect(wrapper.emitted('update')[1][0]).toBe('latest')
+    await resolveSave(wrapper, 1)
+  })
+
+  test('shows an error, keeps the modal open, and retries explicitly', async () => {
+    const wrapper = await mountComponent()
+    await openDocument(wrapper)
+    await editContent(wrapper, 'world')
+    await vi.advanceTimersByTimeAsync(1500)
+    await editContent(wrapper, 'latest')
+
+    wrapper.emitted('update')[0][2].onError()
+    await flushPromises()
+    await vi.advanceTimersByTimeAsync(1500)
+    expect(wrapper.vm.saveState).toBe('error')
+    expect(wrapper.vm.isModalOpen()).toBe(true)
+    expect(wrapper.emitted('update')).toHaveLength(1)
+    expect(
+      wrapper
+        .findComponent(FieldRichTextModal)
+        .find('.rich-text-modal__retry')
+        .exists()
+    ).toBe(true)
+
+    await wrapper
+      .findComponent(FieldRichTextModal)
+      .find('.rich-text-modal__retry')
+      .trigger('click')
+    await flushPromises()
+    expect(wrapper.emitted('update')).toHaveLength(2)
+    expect(wrapper.emitted('update')[1][0]).toBe('latest')
+    await resolveSave(wrapper, 1)
+    expect(wrapper.vm.saveState).toBe('saved')
+  })
+
+  test('closing flushes immediately, waits for success, and stays open on failure', async () => {
+    const wrapper = await mountComponent()
+    await openDocument(wrapper)
+    await editContent(wrapper, 'world')
+
+    const closePromise = wrapper.vm.$refs.expandedModal.hide()
+    await flushPromises()
+    expect(wrapper.emitted('update')).toHaveLength(1)
+    expect(wrapper.vm.isModalOpen()).toBe(true)
+
+    wrapper.emitted('update')[0][2].onError()
+    await expect(closePromise).resolves.toBe(false)
+    expect(wrapper.vm.isModalOpen()).toBe(true)
+    expect(wrapper.vm.saveState).toBe('error')
+
+    const retryClosePromise = wrapper.vm.$refs.expandedModal.hide()
+    await flushPromises()
+    expect(wrapper.emitted('update')).toHaveLength(2)
+    await resolveSave(wrapper, 1)
+    await expect(retryClosePromise).resolves.toBe(true)
+    await vi.runAllTimersAsync()
+    expect(wrapper.vm.opened).toBe(false)
   })
 })

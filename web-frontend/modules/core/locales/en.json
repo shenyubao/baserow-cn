@@ -918,6 +918,23 @@
     "code": "Code",
     "taskList": "Task list"
   },
+  "richTextEditorSlashCommands": {
+    "blockquote": "Quote",
+    "horizontalRule": "Divider",
+    "image": "Image",
+    "noResults": "No matching commands"
+  },
+  "richTextDocument": {
+    "empty": "Add document content",
+    "untitled": "Untitled document",
+    "retry": "Retry",
+    "saveState": {
+      "saved": "Saved",
+      "dirty": "Unsaved changes",
+      "saving": "Saving…",
+      "error": "Save failed"
+    }
+  },
   "selectAIModelForm": {
     "AIType": "AI Type",
     "AIModel": "AI Model",

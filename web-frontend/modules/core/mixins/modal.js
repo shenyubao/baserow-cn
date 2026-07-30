@@ -18,15 +18,15 @@ export default {
     },
     toggle(...args) {
       const modal = this.getRootModal()
-      modal && modal.toggle(...args)
+      return modal ? modal.toggle(...args) : false
     },
     show(...args) {
       const modal = this.getRootModal()
-      modal && modal.show(...args)
+      return modal ? modal.show(...args) : false
     },
     hide(...args) {
       const modal = this.getRootModal()
-      modal && modal.hide(...args)
+      return modal ? modal.hide(...args) : false
     },
   },
 }

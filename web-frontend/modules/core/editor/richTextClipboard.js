@@ -1,8 +1,10 @@
 const normalizeNewlines = (text) => text.replace(/\r\n?/g, '\n')
 
 const RICH_TEXT_EDITOR_CLIPBOARD_KEY = 'baserow.richTextEditorClipboardData'
+let inMemoryRichTextEditorClipboard = null
 
 export const rememberRichTextEditorClipboard = (text) => {
+  inMemoryRichTextEditorClipboard = text
   try {
     localStorage.setItem(RICH_TEXT_EDITOR_CLIPBOARD_KEY, text)
   } catch {
@@ -11,6 +13,15 @@ export const rememberRichTextEditorClipboard = (text) => {
 }
 
 export const isRichTextEditorClipboard = (text) => {
+  if (
+    inMemoryRichTextEditorClipboard !== null &&
+    normalizeNewlines(inMemoryRichTextEditorClipboard) ===
+      normalizeNewlines(text)
+  ) {
+    return true
+  }
+  inMemoryRichTextEditorClipboard = null
+
   try {
     const copiedText = localStorage.getItem(RICH_TEXT_EDITOR_CLIPBOARD_KEY)
     if (

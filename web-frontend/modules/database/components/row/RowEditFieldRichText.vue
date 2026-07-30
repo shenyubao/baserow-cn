@@ -12,6 +12,7 @@
       :editable="!readOnly"
       :enable-rich-text-formatting="true"
       :mentionable-users="workspace ? workspace.users : null"
+      :upload-file="uploadFile"
       :menu-container="getMenuContainer"
       :scrollable-area-element="getScrollableAreaElement"
       :clipboard-markdown-resolver="resolveClipboardMarkdown"
@@ -34,6 +35,12 @@ import { getRichTextClipboardContent } from '@baserow/modules/database/utils/cli
 export default {
   components: { RichTextEditor },
   mixins: [rowEditField, rowEditFieldInput],
+  props: {
+    uploadFile: {
+      type: Function,
+      default: null,
+    },
+  },
   data() {
     return {
       // local copy of the value storing the JSON representation of the rich text editor

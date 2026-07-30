@@ -99,13 +99,15 @@ export const parseMarkdown = (
   }
 
   if (enableImages) {
+    const defaultImageRenderer = md.renderer.rules.image
     md.renderer.rules.image = function (tokens, idx, options, env, self) {
-      // Show only the first image in the preview.
+      // Keep image previews within their own line while preserving MarkdownIt's
+      // default alt text rendering and escaping.
       const style = tokens[idx].attrIndex('style')
       if (style < 0) {
         tokens[idx].attrPush(['style', 'display: block;'])
       }
-      return self.renderToken(tokens, idx, options)
+      return defaultImageRenderer(tokens, idx, options, env, self)
     }
   } else {
     md.disable('image')
@@ -115,4 +117,38 @@ export const parseMarkdown = (
   md.use(parseMention(workspaceUsers || [], loggedUserId))
 
   return md.render(prepareMarkdownForPreview(value || ''))
+}
+
+export const getRichTextDocumentTitle = (value, maxLength = 60) => {
+  const lines = `${value || ''}`.replace(/\r\n?/g, '\n').split('\n')
+
+  for (const sourceLine of lines) {
+    let line = sourceLine.trim()
+    if (
+      !line ||
+      /^(```|~~~)/.test(line) ||
+      /^([-*_])(?:\s*\1){2,}\s*$/.test(line)
+    ) {
+      continue
+    }
+
+    line = line
+      .replace(/^>\s*/, '')
+      .replace(/^#{1,6}\s+/, '')
+      .replace(/^(?:[-+*]|\d+[.)])\s+/, '')
+      .replace(/^\[[ xX]\]\s+/, '')
+      .replace(/!\[([^\]]*)\]\([^)]+\)/g, '$1')
+      .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+      .replace(/[*_~`]/g, '')
+      .replace(/\\([!"#$%&'()*+,\-./:;<=>?@[\]\\^_`{|}~])/g, '$1')
+      .replace(/&nbsp;|\u00a0/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+
+    if (line) {
+      return line.length > maxLength ? `${line.slice(0, maxLength - 1)}…` : line
+    }
+  }
+
+  return ''
 }

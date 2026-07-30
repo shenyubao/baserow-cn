@@ -94,6 +94,15 @@ describe('RowEditFieldRichText component', () => {
     expect(wrapper.find('.tiptap').attributes('contenteditable')).toBe('false')
   })
 
+  test('passes an injected upload function to the editor', async () => {
+    const uploadFile = vi.fn()
+    const wrapper = await mountComponent({ uploadFile })
+
+    expect(wrapper.findComponent(RichTextEditor).props('uploadFile')).toBe(
+      uploadFile
+    )
+  })
+
   test('keeps the value without throwing when the editor ref is gone', async () => {
     const wrapper = await mountComponent()
     // The child editor unmounts before the modal-close blur reaches beforeSave.

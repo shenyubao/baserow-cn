@@ -1,49 +1,61 @@
-<!-- eslint-disable vue/no-v-html -->
 <template>
-  <div
-    class="field-rich-text--preview grid-view__cell grid-field-rich-text__cell"
-  >
-    <div
-      class="grid-field-rich-text__cell-content grid-field-rich-text__cell-content--preview"
-      v-html="renderFormattedValue()"
-    ></div>
+  <div class="grid-view__cell grid-field-rich-text__cell">
+    <button
+      type="button"
+      class="grid-field-rich-text__document"
+      :class="{
+        'grid-field-rich-text__document--empty': !hasDocumentContent,
+      }"
+      @click.stop.prevent="openDocument"
+    >
+      <i class="iconoir-page-edit grid-field-rich-text__document-icon"></i>
+      <span class="grid-field-rich-text__document-title">
+        {{ documentBlockTitle }}
+      </span>
+      <i
+        class="iconoir-nav-arrow-right grid-field-rich-text__document-open-icon"
+      ></i>
+    </button>
   </div>
 </template>
 
 <script>
-import { parseMarkdown } from '@baserow/modules/core/editor/markdown'
+import { getRichTextDocumentTitle } from '@baserow/modules/core/editor/markdown'
 
 export default {
   name: 'FunctionalGridViewFieldRichText',
   props: {
+    field: {
+      type: Object,
+      required: true,
+    },
     value: {
       type: String,
       default: '',
     },
-    workspaceId: {
-      type: Number,
-      required: true,
+  },
+  computed: {
+    hasDocumentContent() {
+      return Boolean(`${this.value || ''}`.trim())
+    },
+    documentBlockTitle() {
+      const title = getRichTextDocumentTitle(this.value)
+      if (title) {
+        return title
+      }
+      return this.$t(
+        this.hasDocumentContent
+          ? 'richTextDocument.untitled'
+          : 'richTextDocument.empty'
+      )
     },
   },
   methods: {
-    renderFormattedValue() {
-      const maxLen = 200
-      const { value, workspaceId } = this
-
-      // Take only a part of the text as a preview to avoid rendering a huge amount of
-      // HTML that could slow down the page and won't be visible anyway
-      let preview = value || ''
-      if (preview.length > maxLen) {
-        preview = value.substring(0, maxLen) + '...'
-      }
-
-      const workspace = this.$store.getters['workspace/get'](workspaceId)
-      const loggedUserId = this.$store.getters['auth/getUserId']
-
-      return parseMarkdown(preview, {
-        openLinkOnClick: false,
-        workspaceUsers: workspace ? workspace.users : null,
-        loggedUserId,
+    openDocument() {
+      const parent = this.$parent
+      parent?.selectCell(this.field.id)
+      parent?.$nextTick(() => {
+        parent?.$refs.selectedField?.openDocument()
       })
     },
   },
