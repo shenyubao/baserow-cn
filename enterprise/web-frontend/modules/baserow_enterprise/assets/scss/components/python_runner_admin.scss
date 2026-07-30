@@ -1,0 +1,148 @@
+.python-runner-admin {
+  width: 100%;
+  max-width: 960px;
+  padding: 48px 32px;
+  margin: 0 auto;
+}
+
+.python-runner-admin__header {
+  margin-bottom: 32px;
+}
+
+.python-runner-admin__title {
+  margin: 0 0 8px;
+  font-size: 24px;
+  font-weight: 600;
+  line-height: 32px;
+}
+
+.python-runner-admin__description {
+  margin: 0;
+  color: $palette-neutral-700;
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.python-runner-admin__section {
+  padding: 24px;
+  border: 1px solid $palette-neutral-300;
+  border-radius: 8px;
+  background: $palette-neutral-0;
+
+  & + & {
+    margin-top: 24px;
+  }
+}
+
+.python-runner-admin__section-title {
+  margin: 0 0 20px;
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 24px;
+}
+
+.python-runner-admin__form {
+  padding: 20px;
+  border-radius: 6px;
+  background: $palette-neutral-50;
+}
+
+.python-runner-admin__form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 16px;
+
+  > * {
+    min-width: 0;
+  }
+}
+
+.python-runner-admin__registry-list {
+  padding: 0;
+  margin: 20px 0 0;
+  list-style: none;
+  border: 1px solid $palette-neutral-300;
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.python-runner-admin__registry {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 12px 16px;
+
+  & + & {
+    border-top: 1px solid $palette-neutral-300;
+  }
+
+  span {
+    min-width: 0;
+    color: $palette-neutral-700;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+.python-runner-admin__table-wrapper {
+  margin-top: 20px;
+  border: 1px solid $palette-neutral-300;
+  border-radius: 6px;
+  overflow-x: auto;
+}
+
+.python-runner-admin__table {
+  width: 100%;
+  border-collapse: collapse;
+
+  td {
+    padding: 14px 16px;
+    border-bottom: 1px solid $palette-neutral-300;
+    vertical-align: middle;
+  }
+
+  tr:last-child td {
+    border-bottom: 0;
+  }
+}
+
+.python-runner-admin__repository {
+  color: $palette-neutral-700;
+  font-family: monospace;
+  overflow-wrap: anywhere;
+}
+
+.python-runner-admin__status {
+  display: inline-flex;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: $palette-neutral-100;
+  color: $palette-neutral-900;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 18px;
+}
+
+.python-runner-admin__status--verified {
+  background: $palette-green-100;
+  color: $palette-green-900;
+}
+
+.python-runner-admin__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  white-space: nowrap;
+}
+
+@media (max-width: 768px) {
+  .python-runner-admin {
+    padding: 32px 20px;
+  }
+
+  .python-runner-admin__form-grid {
+    grid-template-columns: 1fr;
+  }
+}
