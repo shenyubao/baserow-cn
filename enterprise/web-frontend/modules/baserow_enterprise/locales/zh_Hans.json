@@ -43,5 +43,9 @@
     },
     "auditLogSidebarWorkspace": {
         "title": "审计日志"
+    },
+    "pythonRunnerAdmin": {
+        "invalidRegistryUrlTitle": "无效的镜像仓库 URL",
+        "invalidRegistryUrlMessage": "镜像仓库 URL 必须以 https:// 开头。"
     }
 }
