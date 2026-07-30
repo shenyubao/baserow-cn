@@ -1,8 +1,11 @@
 # Baserow Python Runner
 
-The runner must connect to a dedicated rootless Docker daemon. Do not mount the
-host rootful `/var/run/docker.sock`. Configure `DOCKER_HOST` with the rootless
-daemon socket or a TLS-protected remote Docker endpoint.
+Docker Compose starts a dedicated Docker-in-Docker daemon for the runner by
+default. The backend and Celery services never mount the host
+`/var/run/docker.sock`. The daemon only joins a dedicated internal control
+network shared with the runner and a dedicated egress network used to pull and
+run images. A deployment can still override `DOCKER_HOST` to use a separately
+managed daemon.
 
 Code containers which have network access enabled use Docker's `bridge` network
 by default and can reach any destination permitted by the runner host, including

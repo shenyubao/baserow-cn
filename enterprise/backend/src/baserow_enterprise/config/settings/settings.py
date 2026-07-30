@@ -1,3 +1,5 @@
+import base64
+import hashlib
 import os
 
 from baserow.config.settings.utils import enum_member_by_value, str_to_bool
@@ -99,26 +101,32 @@ def setup(settings):
     settings.ENTERPRISE_CODE_RUNNER_FUEL_LIMIT = int(
         os.getenv("BASEROW_ENTERPRISE_CODE_RUNNER_FUEL_LIMIT", "") or 1_000_000_000
     )
-    settings.ENTERPRISE_PYTHON_RUNNER_ENABLED = (
-        os.getenv("BASEROW_ENTERPRISE_PYTHON_RUNNER_ENABLED", "").lower()
-        in ("1", "true", "yes", "on")
-    )
     settings.ENTERPRISE_PYTHON_RUNNER_URL = os.getenv(
         "BASEROW_ENTERPRISE_PYTHON_RUNNER_URL", ""
-    )
+    ) or "http://python-runner:8080"
     settings.ENTERPRISE_PYTHON_RUNNER_SHARED_SECRET = os.getenv(
         "BASEROW_ENTERPRISE_PYTHON_RUNNER_SHARED_SECRET", ""
-    )
-    settings.ENTERPRISE_PYTHON_RUNNER_ENCRYPTION_KEYS = [
+    ) or settings.SECRET_KEY
+    _python_runner_encryption_keys = [
         key.strip()
         for key in os.getenv(
             "BASEROW_ENTERPRISE_PYTHON_RUNNER_ENCRYPTION_KEYS", ""
         ).split(",")
         if key.strip()
     ]
+    if not _python_runner_encryption_keys:
+        derived_key = hashlib.sha256(
+            f"{settings.SECRET_KEY}:python-runner-registry".encode()
+        ).digest()
+        _python_runner_encryption_keys = [
+            base64.urlsafe_b64encode(derived_key).decode()
+        ]
+    settings.ENTERPRISE_PYTHON_RUNNER_ENCRYPTION_KEYS = (
+        _python_runner_encryption_keys
+    )
     settings.ENTERPRISE_PYTHON_SYSTEM_IMAGE_REPOSITORY = os.getenv(
         "BASEROW_ENTERPRISE_PYTHON_SYSTEM_IMAGE_REPOSITORY", ""
-    )
+    ) or "ssybb1988/baserow-python-runtime"
 
     # AI Assistant settings
     settings.BASEROW_ENTERPRISE_ASSISTANT_LLM_MODEL = os.getenv(

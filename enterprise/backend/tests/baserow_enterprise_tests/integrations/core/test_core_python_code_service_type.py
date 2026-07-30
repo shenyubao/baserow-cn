@@ -32,7 +32,6 @@ def python_runner_registered(
     mutable_automation_node_type_registry.registry.pop("python_code", None)
     mutable_service_type_registry.registry.pop("python_code", None)
     with override_settings(
-        ENTERPRISE_PYTHON_RUNNER_ENABLED=True,
         ENTERPRISE_PYTHON_RUNNER_URL="https://runner.example.com",
         ENTERPRISE_PYTHON_RUNNER_SHARED_SECRET="secret",
         ENTERPRISE_PYTHON_RUNNER_ENCRYPTION_KEYS=["key"],

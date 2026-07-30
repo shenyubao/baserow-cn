@@ -272,9 +272,8 @@ x-backend-variables:
   BASEROW_ENTERPRISE_CODE_RUNNER_TIMEOUT_SECONDS:
   BASEROW_ENTERPRISE_CODE_RUNNER_MEMORY_LIMIT_BYTES:
   BASEROW_ENTERPRISE_CODE_RUNNER_FUEL_LIMIT:
-  BASEROW_ENTERPRISE_PYTHON_RUNNER_ENABLED:
-  BASEROW_ENTERPRISE_PYTHON_RUNNER_URL:
-  BASEROW_ENTERPRISE_PYTHON_RUNNER_SHARED_SECRET:
+  BASEROW_ENTERPRISE_PYTHON_RUNNER_URL: ${BASEROW_ENTERPRISE_PYTHON_RUNNER_URL:-http://python-runner:8080}
+  BASEROW_ENTERPRISE_PYTHON_RUNNER_SHARED_SECRET: ${BASEROW_ENTERPRISE_PYTHON_RUNNER_SHARED_SECRET:-${SECRET_KEY}}
   BASEROW_ENTERPRISE_PYTHON_RUNNER_ENCRYPTION_KEYS:
   BASEROW_ENTERPRISE_PYTHON_SYSTEM_IMAGE_REPOSITORY:
   BASEROW_ENTERPRISE_ASSISTANT_LLM_MODEL:
@@ -388,7 +387,6 @@ services:
       BASEROW_AUTOMATION_WORKFLOW_HISTORY_CLEANUP_INTERVAL_MINUTES:
       BASEROW_INTEGRATIONS_PERIODIC_MINUTE_MIN:
       BASEROW_ENTERPRISE_CODE_RUNNER_DEFAULT_TYPE:
-      BASEROW_ENTERPRISE_PYTHON_RUNNER_ENABLED:
       BASEROW_ENTERPRISE_ASSISTANT_LLM_MODEL:
     depends_on:
       - backend
@@ -464,6 +462,38 @@ services:
     networks:
       local:
 
+  python-runner-docker:
+    image: docker:28.5.1-dind
+    privileged: true
+    restart: unless-stopped
+    environment:
+      DOCKER_TLS_CERTDIR: ""
+    command: ["dockerd", "--host=tcp://0.0.0.0:2375", "--host=unix:///var/run/docker.sock"]
+    healthcheck:
+      test: ["CMD", "docker", "info"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+    volumes:
+      - python_runner_docker_data:/var/lib/docker
+    networks:
+      python_runner_control:
+      python_runner_egress:
+
+  python-runner:
+    image: ${BASEROW_PYTHON_RUNNER_IMAGE:-ssybb1988/baserow-python-runner}:${BASEROW_PYTHON_RUNNER_VERSION:-latest}
+    restart: unless-stopped
+    environment:
+      DOCKER_HOST: tcp://python-runner-docker:2375
+      PYTHON_RUNNER_SHARED_SECRET: ${BASEROW_ENTERPRISE_PYTHON_RUNNER_SHARED_SECRET:-${SECRET_KEY}}
+      PYTHON_RUNNER_EGRESS_NETWORK: ${PYTHON_RUNNER_EGRESS_NETWORK:-bridge}
+    depends_on:
+      python-runner-docker:
+        condition: service_healthy
+    networks:
+      local:
+      python_runner_control:
+
   db:
     image: pgvector/pgvector:pg15
     # If you were using a previous version, perform the update by uncommenting the
@@ -513,7 +543,13 @@ volumes:
   media:
   caddy_data:
   caddy_config:
+  python_runner_docker_data:
 
 networks:
   local:
+    driver: bridge
+  python_runner_control:
+    driver: bridge
+    internal: true
+  python_runner_egress:
     driver: bridge

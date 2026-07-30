@@ -33,8 +33,6 @@ def register_code_runner_features():
 
 
 def register_python_runner_features():
-    if not getattr(settings, "ENTERPRISE_PYTHON_RUNNER_ENABLED", False):
-        return
     if not all(
         (
             getattr(settings, "ENTERPRISE_PYTHON_RUNNER_URL", ""),

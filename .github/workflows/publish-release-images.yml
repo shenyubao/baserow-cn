@@ -55,7 +55,9 @@ jobs:
           push: true
           provenance: mode=max
           sbom: true
-          tags: ${{ env.DOCKERHUB_PYTHON_RUNNER_IMAGE }}:${{ env.RELEASE_TAG }}
+          tags: |
+            ${{ env.DOCKERHUB_PYTHON_RUNNER_IMAGE }}:${{ env.RELEASE_TAG }}
+            ${{ github.event_name == 'push' && format('{0}:latest', env.DOCKERHUB_PYTHON_RUNNER_IMAGE) || '' }}
       - name: Build base Python runtime
         uses: docker/build-push-action@v7
         with:
@@ -64,7 +66,9 @@ jobs:
           push: true
           provenance: mode=max
           sbom: true
-          tags: ${{ env.DOCKERHUB_PYTHON_RUNTIME_IMAGE }}:3.14-base-${{ env.RELEASE_TAG }}
+          tags: |
+            ${{ env.DOCKERHUB_PYTHON_RUNTIME_IMAGE }}:3.14-base-${{ env.RELEASE_TAG }}
+            ${{ github.event_name == 'push' && format('{0}:3.14-base-latest', env.DOCKERHUB_PYTHON_RUNTIME_IMAGE) || '' }}
       - name: Build data Python runtime
         uses: docker/build-push-action@v7
         with:
@@ -73,7 +77,9 @@ jobs:
           push: true
           provenance: mode=max
           sbom: true
-          tags: ${{ env.DOCKERHUB_PYTHON_RUNTIME_IMAGE }}:3.14-data-${{ env.RELEASE_TAG }}
+          tags: |
+            ${{ env.DOCKERHUB_PYTHON_RUNTIME_IMAGE }}:3.14-data-${{ env.RELEASE_TAG }}
+            ${{ github.event_name == 'push' && format('{0}:3.14-data-latest', env.DOCKERHUB_PYTHON_RUNTIME_IMAGE) || '' }}
       - name: Install cosign
         uses: sigstore/cosign-installer@v3
       - name: Sign system images

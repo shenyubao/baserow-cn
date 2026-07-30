@@ -244,7 +244,9 @@ class Handler(BaseHTTPRequestHandler):
             "memory_limit": bool(details.get("MemoryLimit")),
             "pids_limit": bool(details.get("PidsLimit")),
         }
-        ready = all(checks.values())
+        ready = all(
+            checks[name] for name in ("docker", "memory_limit", "pids_limit")
+        )
         return self.send_json(200 if ready else 503, {"ready": ready, "checks": checks})
 
     def do_POST(self):

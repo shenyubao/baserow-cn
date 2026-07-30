@@ -139,12 +139,7 @@ export default defineNuxtPlugin({
 
     $registry.register('admin', new AuthProvidersType(context))
     $registry.register('admin', new SkillsAdminType(context))
-    if (
-      $config.public.baserowEnterprisePythonRunnerEnabled === true ||
-      $config.public.baserowEnterprisePythonRunnerEnabled === 'true'
-    ) {
-      $registry.register('admin', new PythonRunnerAdminType(context))
-    }
+    $registry.register('admin', new PythonRunnerAdminType(context))
     $registry.unregister(
       'authProvider',
       new CorePasswordAuthProviderType(context)
@@ -194,13 +189,8 @@ export default defineNuxtPlugin({
       )
       $registry.register('node', new CoreCodeNodeType(context))
     }
-    if (
-      $config.public.baserowEnterprisePythonRunnerEnabled === true ||
-      $config.public.baserowEnterprisePythonRunnerEnabled === 'true'
-    ) {
-      $registry.register('service', new CorePythonCodeServiceType(context))
-      $registry.register('node', new CorePythonCodeNodeType(context))
-    }
+    $registry.register('service', new CorePythonCodeServiceType(context))
+    $registry.register('node', new CorePythonCodeNodeType(context))
     $registry.register('service', new CoreXLSFileReaderServiceType(context))
     $registry.register(
       'workflowAction',

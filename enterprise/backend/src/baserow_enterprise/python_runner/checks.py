@@ -4,8 +4,6 @@ from django.core.checks import Error, register
 
 @register()
 def check_python_runner_configuration(app_configs, **kwargs):
-    if not getattr(settings, "ENTERPRISE_PYTHON_RUNNER_ENABLED", False):
-        return []
     required = {
         "BASEROW_ENTERPRISE_PYTHON_RUNNER_URL": getattr(
             settings, "ENTERPRISE_PYTHON_RUNNER_URL", ""
