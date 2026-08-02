@@ -1,5 +1,6 @@
 from django.urls import path
 
+from .available_skills import AvailableSkillsView
 from .views import (
     AssistantChatMessageFeedbackView,
     AssistantChatsView,
@@ -28,5 +29,10 @@ urlpatterns = [
         "messages/<int:message_id>/feedback/",
         AssistantChatMessageFeedbackView.as_view(),
         name="message_feedback",
+    ),
+    path(
+        "available-skills/",
+        AvailableSkillsView.as_view(),
+        name="available_skills",
     ),
 ]

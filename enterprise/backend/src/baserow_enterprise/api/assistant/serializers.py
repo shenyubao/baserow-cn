@@ -17,6 +17,11 @@ class AssistantChatsRequestSerializer(serializers.Serializer):
     limit = serializers.IntegerField(default=100, max_value=100, min_value=1)
 
 
+class AvailableSkillSerializer(serializers.Serializer):
+    name = serializers.CharField()
+    description = serializers.CharField()
+
+
 class UIContextApplicationSerializer(serializers.Serializer):
     id = serializers.CharField(help_text="The unique ID of the application.")
     name = serializers.CharField(help_text="The name of the application.")
