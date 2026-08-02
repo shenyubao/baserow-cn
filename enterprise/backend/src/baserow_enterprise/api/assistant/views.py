@@ -183,7 +183,11 @@ class AssistantChatView(APIView):
         chat.user.profile.timezone = ui_context.timezone
 
         assistant = handler.get_assistant(chat)
-        human_message = HumanMessage(content=data["content"], ui_context=ui_context)
+        human_message = HumanMessage(
+            content=data["content"],
+            ui_context=ui_context,
+            skills=data.get("skills", []) or [],
+        )
 
         async def stream_assistant_messages():
             try:

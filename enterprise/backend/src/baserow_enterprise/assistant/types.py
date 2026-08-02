@@ -119,6 +119,13 @@ class HumanMessage(BaseModel):
     ui_context: Optional[UIContext] = Field(
         default=None, description="The UI context when the message was sent"
     )
+    skills: list[str] = Field(
+        default_factory=list,
+        description=(
+            "Skill names the user has explicitly bound to this message via the "
+            "slash command. The assistant merges the matching toolset for the next turn."
+        ),
+    )
 
 
 class AiMessageChunk(BaseModel):

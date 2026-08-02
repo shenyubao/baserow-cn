@@ -106,6 +106,16 @@ class AssistantMessageRequestSerializer(serializers.Serializer):
             "The UI context related to what the user was looking at when the message was sent."
         )
     )
+    skills = serializers.ListField(
+        child=serializers.RegexField(r"^[A-Za-z0-9_.\-]+$", max_length=64),
+        required=False,
+        default=list,
+        max_length=32,
+        help_text=(
+            "Skill names the user bound to this message via the slash command. "
+            "Names the user is not allowed to load are silently dropped."
+        ),
+    )
 
 
 class AssistantChatSerializer(serializers.ModelSerializer):
