@@ -224,15 +224,22 @@ class Assistant:
         role: AssistantChatMessage.Role,
         content: str,
         artifacts: dict[str, Any] | None = None,
+        skills: list[str] | None = None,
         **kwargs,
     ) -> AssistantChatMessage:
         """Persist a new chat message to the database."""
 
+        resolved_artifacts: dict[str, Any] | None = None
+        if artifacts or skills:
+            resolved_artifacts = dict(artifacts or {})
+            if skills:
+                resolved_artifacts["skills"] = list(skills)
+
         message = AssistantChatMessage(
             chat=self._chat, role=role, content=content, **kwargs
         )
-        if artifacts:
-            message.artifacts = artifacts
+        if resolved_artifacts is not None:
+            message.artifacts = resolved_artifacts
         await message.asave()
         return message
 
@@ -529,11 +536,15 @@ class Assistant:
     def _combined_toolsets(self) -> list:
         """Return the toolsets to pass to the agent run.
 
-        Always includes the assistant toolset; appends the skills toolset
-        when the skills directory is configured and the user has access.
+        Always includes the assistant toolset; appends the per-message
+        skills toolset (if the user bound any skill to this turn) and the
+        persistent skills toolset (when the skills directory is configured
+        and the user has access).
         """
 
         toolsets = [self._toolset]
+        if self._per_message_skills_toolset is not None:
+            toolsets.append(self._per_message_skills_toolset)
         if self._skills_toolset is not None:
             toolsets.append(self._skills_toolset)
         return toolsets
@@ -626,8 +637,19 @@ class Assistant:
                     self._deps.mode = AgentMode.AUTOMATION
                 # else stays DATABASE (default)
 
+        # Resolve per-message skill binding to a dedicated toolset. The same
+        # resolution will be persisted on the human message so the chat
+        # history can render the bound skills as chips.
+        from .skills import load_skill_toolset_for_user
+
+        self._per_message_skills_toolset, resolved_skill_names = (
+            load_skill_toolset_for_user(self._user, message.skills or [])
+        )
+
         human_msg = await self.acreate_chat_message(
-            AssistantChatMessage.Role.HUMAN, message.content
+            AssistantChatMessage.Role.HUMAN,
+            message.content,
+            skills=resolved_skill_names,
         )
         message_id = str(human_msg.id)
         yield AiStartedMessage(message_id=message_id)
