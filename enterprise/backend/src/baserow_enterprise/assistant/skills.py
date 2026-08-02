@@ -245,3 +245,53 @@ class _SkillsToolset(FunctionToolset):
                 return target.read_text(encoding="utf-8")
             except OSError as exc:
                 return f"Failed to read resource: {exc}"
+
+
+def list_user_skills(user: Any, workspace: Any) -> list[dict[str, str]]:
+    """Return skill metadata for *user* in *workspace*, filtered by their allow/deny config.
+
+    Each entry contains ``name`` and ``description``. Results are sorted by
+    ``name`` ascending. Returns an empty list when the skills directory is
+    disabled or the user is not allowed any skill.
+    """
+
+    all_skills = discover_all_skills()
+    if not all_skills:
+        return []
+
+    config = build_user_skill_config(user)
+    allowed_names = sorted(
+        name for name in all_skills if config.is_skill_allowed(name)
+    )
+    return [
+        {"name": name, "description": all_skills[name].description}
+        for name in allowed_names
+    ]
+
+
+def load_skill_toolset_for_user(
+    user: Any, requested_skills: list[str]
+) -> tuple["FunctionToolset | None", list[str]]:
+    """Build a per-message skill toolset for *user*.
+
+    Returns ``(toolset, resolved_names)``. ``resolved_names`` is the
+    intersection of *requested_skills* with skills the user is allowed to
+    load, in their original order. Returns ``(None, [])`` when nothing
+    matches so callers can pass the result through to
+    ``agent.run_stream`` without special-casing.
+    """
+
+    all_skills = discover_all_skills()
+    if not all_skills or not requested_skills:
+        return None, []
+
+    config = build_user_skill_config(user)
+    resolved: list[str] = []
+    for name in requested_skills:
+        if name in all_skills and config.is_skill_allowed(name) and name not in resolved:
+            resolved.append(name)
+    if not resolved:
+        return None, []
+
+    skills = {name: all_skills[name] for name in resolved}
+    return _SkillsToolset(skills), resolved
