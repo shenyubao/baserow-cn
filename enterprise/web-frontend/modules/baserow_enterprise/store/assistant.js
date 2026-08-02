@@ -314,7 +314,7 @@ export const actions = {
 
   async sendMessage(
     { commit, state, dispatch, getters },
-    { message, workspace }
+    { message, workspace, skills = [] }
   ) {
     const { $client, $i18n } = this
     if (!state.currentChatId) {
@@ -326,6 +326,7 @@ export const actions = {
       id: uuidv4(),
       role: 'human',
       content: message,
+      skills: Array.isArray(skills) ? skills : [],
       loading: false,
     }
     commit('ADD_MESSAGE', userMessage)
@@ -351,6 +352,7 @@ export const actions = {
         state.currentChatId,
         message,
         uiContext,
+        skills,
         async (progressEvent) => {
           await dispatch('handleStreamingResponse', {
             chat,
@@ -461,6 +463,8 @@ export const getters = {
   chats: (state) => state.chats,
 
   isLoadingChats: (state) => state.isLoadingChats,
+
+  getAvailableSkills: (state) => state.availableSkills,
 
   uiContext: (state, getters, rootState, rootGetters) => {
     const scope = rootGetters['undoRedo/getCurrentScope']

@@ -13,12 +13,13 @@ export default (client) => {
   const activeRequests = new Map()
 
   return {
-    async sendMessage(chatUuid, message, uiContext, onDownloadProgress = null) {
+    async sendMessage(chatUuid, message, uiContext, skills, onDownloadProgress = null) {
       return await client.post(
         `/assistant/chat/${chatUuid}/messages/`,
         {
           content: message,
           ui_context: uiContext,
+          skills: skills || [],
         },
         {
           baseURL: getAssistantBaseURL(client),

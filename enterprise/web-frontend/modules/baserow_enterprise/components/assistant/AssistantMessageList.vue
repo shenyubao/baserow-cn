@@ -26,7 +26,12 @@
             <div class="assistant__message-text-container">
               <span v-if="message.reasoning" class="loading"></span>
               <!-- eslint-disable vue/no-v-html -->
+              <AssistantHumanMessageContent
+                v-if="message.role === 'human'"
+                :message="message"
+              />
               <div
+                v-else
                 class="assistant__message-text"
                 :class="{
                   'assistant__message-text--collapsed':
@@ -75,13 +80,13 @@
 import MarkdownIt from 'markdown-it'
 import AssistantMessageSources from './AssistantMessageSources'
 import AssistantMessageActions from './AssistantMessageActions'
+import AssistantHumanMessageContent from './AssistantHumanMessageContent'
 
-// Initialize markdown parser with safe settings
 const md = new MarkdownIt({
-  html: false, // Disable HTML tags for security
-  linkify: true, // Auto-convert URLs to links
-  typographer: true, // Enable smart quotes and other typography
-  breaks: false, // Convert line breaks to <br>
+  html: false,
+  linkify: true,
+  typographer: true,
+  breaks: false,
 })
 
 export default {
@@ -89,6 +94,7 @@ export default {
   components: {
     AssistantMessageSources,
     AssistantMessageActions,
+    AssistantHumanMessageContent,
   },
   props: {
     messages: {
@@ -108,51 +114,33 @@ export default {
     },
     formatMessage(content) {
       if (!content) return ''
-
-      const html = md.render(content)
-      return html
+      return md.render(content)
     },
-    /**
-     * Intercepts link clicks to handle internal navigation.
-     * If the link is internal, it uses the router to navigate.
-     * If the link is external, it opens in a new tab to show the content.
-     */
     interceptLinkClick(event) {
       const target = event.target.closest('a')
       if (!target) return
-
       const href = target.getAttribute('href')
       if (!href) return
-
       if (this.isInternalLink(href)) {
         event.preventDefault()
         this.$router.push(href)
       } else {
-        // Open external links in a new tab
         window.open(href, '_blank', 'noopener,noreferrer')
         event.preventDefault()
       }
     },
-
     isInternalLink(href) {
       if (!href) return false
-
-      // Relative links
       if (href.startsWith('/')) return true
-
-      // Same origin links
       const url = new URL(href, window.location.origin)
       return url.origin === window.location.origin
     },
-
     toggleSources(messageId) {
       this.expandedSources[messageId] = !this.expandedSources[messageId]
     },
-
     toggleReasoning(messageId) {
       this.expandedReasoning[messageId] = !this.expandedReasoning[messageId]
     },
-
     isLastMessage(index) {
       return index === this.messages.length - 1
     },
