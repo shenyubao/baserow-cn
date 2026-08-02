@@ -123,6 +123,7 @@ export default {
       handler(newWorkspace) {
         this.resetStore()
         this.fetchChats(newWorkspace.id)
+        this.fetchAvailableSkills(newWorkspace.id)
       },
       immediate: true,
     },
@@ -273,6 +274,7 @@ export default {
       selectChat: 'assistant/selectChat',
       clearChat: 'assistant/clearChat',
       fetchChats: 'assistant/fetchChats',
+      fetchAvailableSkills: 'assistant/fetchAvailableSkills',
       resetStore: 'assistant/reset',
     }),
 

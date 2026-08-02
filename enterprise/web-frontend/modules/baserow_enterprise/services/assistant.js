@@ -147,6 +147,16 @@ export default (client) => {
       return data
     },
 
+    async fetchAvailableSkills(workspaceId) {
+      const { data } = await client.get(
+        `/assistant/available-skills/?workspace_id=${workspaceId}`,
+        {
+          baseURL: getAssistantBaseURL(client),
+        }
+      )
+      return data
+    },
+
     async cancelMessage(chatUuid) {
       await client.delete(`/assistant/chat/${chatUuid}/cancel/`, {
         baseURL: getAssistantBaseURL(client),

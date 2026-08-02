@@ -19,6 +19,10 @@ export const state = () => ({
   isLoadingChats: false,
   uiLocation: null,
   uiLocationHistory: [],
+  availableSkills: [],
+  availableSkillsLoadedAt: null,
+  availableSkillsLoading: false,
+  availableSkillsWorkspaceId: null,
 })
 
 export const mutations = {
@@ -116,6 +120,16 @@ export const mutations = {
   CLEAR_UI_LOCATION_HISTORY(state) {
     state.uiLocationHistory = []
   },
+
+  SET_AVAILABLE_SKILLS(state, { items, loadedAt, workspaceId }) {
+    state.availableSkills = Array.isArray(items) ? items : []
+    state.availableSkillsLoadedAt = loadedAt
+    state.availableSkillsWorkspaceId = workspaceId ?? null
+  },
+
+  SET_AVAILABLE_SKILLS_LOADING(state, value) {
+    state.availableSkillsLoading = Boolean(value)
+  },
 }
 
 export const actions = {
@@ -160,6 +174,49 @@ export const actions = {
     commit('CLEAR_MESSAGES')
     commit('CLEAR_UI_LOCATION_HISTORY')
     commit('SET_CURRENT_CHAT_ID', null)
+  },
+
+  clearAvailableSkills({ commit }) {
+    commit('SET_AVAILABLE_SKILLS', { items: [], loadedAt: null, workspaceId: null })
+  },
+
+  async fetchAvailableSkills({ state, commit }, workspaceId) {
+    if (!workspaceId) {
+      commit('SET_AVAILABLE_SKILLS', {
+        items: [],
+        loadedAt: Date.now(),
+        workspaceId: null,
+      })
+      return
+    }
+    if (state.availableSkillsLoading && state.availableSkillsWorkspaceId === workspaceId) {
+      return
+    }
+    const age = state.availableSkillsLoadedAt
+      ? Date.now() - state.availableSkillsLoadedAt
+      : Infinity
+    if (
+      state.availableSkillsWorkspaceId === workspaceId &&
+      state.availableSkills.length > 0 &&
+      age < 5 * 60 * 1000
+    ) {
+      return
+    }
+
+    const { $client } = this
+    commit('SET_AVAILABLE_SKILLS_LOADING', true)
+    try {
+      const items = await assistant($client).fetchAvailableSkills(workspaceId)
+      commit('SET_AVAILABLE_SKILLS', {
+        items,
+        loadedAt: Date.now(),
+        workspaceId,
+      })
+    } catch (error) {
+      console.warn('[assistant] Failed to load available skills', error)
+    } finally {
+      commit('SET_AVAILABLE_SKILLS_LOADING', false)
+    }
   },
 
   async fetchChats({ commit }, workspaceId) {
