@@ -19,6 +19,18 @@
     "save": "保存",
     "remove": "移除"
   },
+  "assistantSlashCommand": {
+    "label": "斜杠命令建议",
+    "section": {
+      "builtIn": "内置命令",
+      "skills": "Skills"
+    },
+    "builtIn": {
+      "clear": "清空聊天",
+      "new": "新聊天",
+      "login": "通过钉钉登录"
+    }
+  },
   "adminType": {
     "Skills": "技能"
   }

@@ -874,5 +874,17 @@
     "cancel": "Cancel",
     "save": "Save",
     "remove": "Remove"
+  },
+  "assistantSlashCommand": {
+    "label": "Slash command suggestions",
+    "section": {
+      "builtIn": "Built-in",
+      "skills": "Skills"
+    },
+    "builtIn": {
+      "clear": "Clear chat",
+      "new": "New chat",
+      "login": "Log in via DingTalk"
+    }
   }
 }
