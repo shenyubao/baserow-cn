@@ -8,7 +8,7 @@
       ref="form"
       :user="user"
       :loading="loading"
-      :default-values="user"
+      :default-values="defaultValues"
       @submitted="editUser"
       @remove-two-factor-auth="$refs.disableTwoFactorAuthModal.show()"
     >
@@ -58,7 +58,19 @@ export default {
       loading: false,
     }
   },
+  computed: {
+    defaultValues() {
+      return {
+        ...this.user,
+        workspace_ids: this.user.workspaces.map((workspace) => workspace.id),
+      }
+    },
+  },
   methods: {
+    async show(...args) {
+      await this.$refs.form?.reset()
+      return modal.methods.show.call(this, ...args)
+    },
     async editUser(values) {
       this.loading = true
       this.hideError()

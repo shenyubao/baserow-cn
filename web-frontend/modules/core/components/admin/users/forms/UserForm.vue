@@ -104,6 +104,54 @@
 
     <FormGroup
       small-label
+      :label="$t('userForm.workspaces')"
+      class="margin-top-2"
+    >
+      <div class="user-admin-edit__workspaces">
+        <div
+          v-if="selectedWorkspaces.length === 0"
+          class="user-admin-edit__workspaces-empty"
+        >
+          {{ $t('userForm.noWorkspaces') }}
+        </div>
+        <div
+          v-for="workspace in selectedWorkspaces"
+          :key="workspace.id"
+          class="user-admin-edit__workspace"
+        >
+          <span class="user-admin-edit__workspace-name">
+            {{ workspace.name }}
+          </span>
+          <Badge v-if="workspace.permissions === 'ADMIN'" color="neutral">
+            {{ $t('user.isWorkspaceAdmin') }}
+          </Badge>
+          <ButtonIcon
+            type="secondary"
+            size="small"
+            icon="iconoir-bin"
+            :disabled="loading"
+            :aria-label="
+              $t('userForm.removeWorkspace', { name: workspace.name })
+            "
+            @click.prevent="removeWorkspace(workspace.id)"
+          ></ButtonIcon>
+        </div>
+      </div>
+      <PaginatedDropdown
+        ref="workspaceDropdown"
+        :value="null"
+        :fetch-page="fetchWorkspaces"
+        :not-selected-text="$t('userForm.addWorkspace')"
+        :add-empty-item="false"
+        :include-display-name-in-selected-event="true"
+        :disabled="loading"
+        class="margin-top-1"
+        @input="addWorkspace"
+      ></PaginatedDropdown>
+    </FormGroup>
+
+    <FormGroup
+      small-label
       :label="$t('userForm.twoFactorAuth')"
       class="margin-top-2"
     >
@@ -150,6 +198,8 @@ import { reactive } from 'vue'
 import { email, maxLength, minLength, required } from '@vuelidate/validators'
 
 import form from '@baserow/modules/core/mixins/form'
+import WorkspaceAdminService from '@baserow/modules/core/services/admin/workspaces'
+import PaginatedDropdown from '@baserow/modules/core/components/PaginatedDropdown'
 import {
   nameContainsNoUrl,
   nameIsNotEmail,
@@ -157,6 +207,7 @@ import {
 
 export default {
   name: 'UserForm',
+  components: { PaginatedDropdown },
   mixins: [form],
   props: {
     user: {
@@ -176,6 +227,7 @@ export default {
         name: '',
         is_active: '',
         is_staff: '',
+        workspace_ids: [],
       },
     })
 
@@ -194,6 +246,7 @@ export default {
         },
         is_active: {},
         is_staff: {},
+        workspace_ids: {},
       },
     }
 
@@ -204,10 +257,24 @@ export default {
   },
   data() {
     return {
-      allowedValues: ['username', 'name', 'is_active', 'is_staff'],
+      allowedValues: [
+        'username',
+        'name',
+        'is_active',
+        'is_staff',
+        'workspace_ids',
+      ],
+      workspaceOptionsById: Object.fromEntries(
+        this.user.workspaces.map((workspace) => [workspace.id, workspace])
+      ),
     }
   },
   computed: {
+    selectedWorkspaces() {
+      return this.values.workspace_ids
+        .map((workspaceId) => this.workspaceOptionsById[workspaceId])
+        .filter((workspace) => workspace !== undefined)
+    },
     twoFactorAuthEnabled() {
       return Boolean(this.user.two_factor_auth?.is_enabled)
     },
@@ -215,6 +282,33 @@ export default {
       const type = this.user.two_factor_auth?.type
       const registered = this.$registry.getAll('twoFactorAuth')
       return registered[type] ? registered[type].name : type
+    },
+  },
+  watch: {
+    user(user) {
+      this.workspaceOptionsById = Object.fromEntries(
+        user.workspaces.map((workspace) => [workspace.id, workspace])
+      )
+    },
+  },
+  methods: {
+    fetchWorkspaces(page, search) {
+      return WorkspaceAdminService(this.$client).fetchOptions(page, search)
+    },
+    addWorkspace({ item }) {
+      if (item !== undefined && !this.values.workspace_ids.includes(item.id)) {
+        this.workspaceOptionsById = {
+          ...this.workspaceOptionsById,
+          [item.id]: { id: item.id, name: item.value, permissions: 'MEMBER' },
+        }
+        this.values.workspace_ids = [...this.values.workspace_ids, item.id]
+      }
+      this.$refs.workspaceDropdown.reset()
+    },
+    removeWorkspace(workspaceId) {
+      this.values.workspace_ids = this.values.workspace_ids.filter(
+        (id) => id !== workspaceId
+      )
     },
   },
 }

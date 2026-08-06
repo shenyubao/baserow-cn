@@ -20,6 +20,7 @@ from rest_framework.status import (
 from baserow.core.models import (
     WORKSPACE_USER_PERMISSION_ADMIN,
     WORKSPACE_USER_PERMISSION_MEMBER,
+    WorkspaceUser,
 )
 from baserow.core.two_factor_auth.handler import TwoFactorAuthHandler
 from baserow.core.two_factor_auth.models import TOTPUsedCode, TwoFactorAuthRecoveryCode
@@ -697,6 +698,108 @@ def test_admin_can_patch_user_without_providing_password(api_client, data_fixtur
         "last_login": None,
         "two_factor_auth": None,
     }
+
+
+@pytest.mark.django_db
+def test_admin_can_patch_user_workspaces(api_client, data_fixture):
+    _, token = data_fixture.create_user_and_token(is_staff=True)
+    user = data_fixture.create_user()
+    retained_workspace = data_fixture.create_workspace(name="Retained")
+    removed_workspace = data_fixture.create_workspace(name="Removed")
+    added_workspace = data_fixture.create_workspace(name="Added")
+    data_fixture.create_user_workspace(
+        user=user,
+        workspace=retained_workspace,
+        permissions=WORKSPACE_USER_PERMISSION_ADMIN,
+    )
+    data_fixture.create_user_workspace(
+        user=user,
+        workspace=removed_workspace,
+        permissions=WORKSPACE_USER_PERMISSION_MEMBER,
+    )
+
+    response = api_client.patch(
+        reverse("api:admin:users:edit", kwargs={"user_id": user.id}),
+        {"workspace_ids": [retained_workspace.id, added_workspace.id]},
+        format="json",
+        HTTP_AUTHORIZATION=f"JWT {token}",
+    )
+
+    assert response.status_code == HTTP_200_OK
+    assert response.json()["workspaces"] == unordered(
+        [
+            {
+                "id": retained_workspace.id,
+                "name": "Retained",
+                "permissions": WORKSPACE_USER_PERMISSION_ADMIN,
+            },
+            {
+                "id": added_workspace.id,
+                "name": "Added",
+                "permissions": WORKSPACE_USER_PERMISSION_MEMBER,
+            },
+        ]
+    )
+
+
+@pytest.mark.django_db
+def test_admin_cannot_patch_user_with_template_workspace(api_client, data_fixture):
+    _, token = data_fixture.create_user_and_token(is_staff=True)
+    user = data_fixture.create_user()
+    template_workspace = data_fixture.create_workspace()
+    data_fixture.create_template(workspace=template_workspace)
+
+    response = api_client.patch(
+        reverse("api:admin:users:edit", kwargs={"user_id": user.id}),
+        {"workspace_ids": [template_workspace.id]},
+        format="json",
+        HTTP_AUTHORIZATION=f"JWT {token}",
+    )
+
+    assert response.status_code == HTTP_400_BAD_REQUEST
+    assert response.json()["error"] == "ERROR_REQUEST_BODY_VALIDATION"
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("workspace_ids", [[999999999], ["not-an-id"]])
+def test_admin_cannot_patch_user_with_invalid_workspace_ids(
+    api_client, data_fixture, workspace_ids
+):
+    _, token = data_fixture.create_user_and_token(is_staff=True)
+    user = data_fixture.create_user()
+
+    response = api_client.patch(
+        reverse("api:admin:users:edit", kwargs={"user_id": user.id}),
+        {"workspace_ids": workspace_ids},
+        format="json",
+        HTTP_AUTHORIZATION=f"JWT {token}",
+    )
+
+    assert response.status_code == HTTP_400_BAD_REQUEST
+    assert response.json()["error"] == "ERROR_REQUEST_BODY_VALIDATION"
+
+
+@pytest.mark.django_db
+def test_admin_cannot_remove_last_workspace_admin(api_client, data_fixture):
+    _, token = data_fixture.create_user_and_token(is_staff=True)
+    user = data_fixture.create_user()
+    workspace = data_fixture.create_workspace()
+    data_fixture.create_user_workspace(
+        user=user,
+        workspace=workspace,
+        permissions=WORKSPACE_USER_PERMISSION_ADMIN,
+    )
+
+    response = api_client.patch(
+        reverse("api:admin:users:edit", kwargs={"user_id": user.id}),
+        {"workspace_ids": []},
+        format="json",
+        HTTP_AUTHORIZATION=f"JWT {token}",
+    )
+
+    assert response.status_code == HTTP_400_BAD_REQUEST
+    assert response.json()["error"] == "ERROR_GROUP_USER_IS_LAST_ADMIN"
+    assert WorkspaceUser.objects.filter(user=user, workspace=workspace).exists()
 
 
 @pytest.mark.django_db

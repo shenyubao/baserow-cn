@@ -9,7 +9,12 @@ from baserow.core.admin.users.exceptions import (
     UserDoesNotExistException,
 )
 from baserow.core.admin.users.handler import UserAdminHandler
-from baserow.core.exceptions import IsNotAdminError
+from baserow.core.exceptions import IsNotAdminError, LastAdminOfWorkspace
+from baserow.core.models import (
+    WORKSPACE_USER_PERMISSION_ADMIN,
+    WORKSPACE_USER_PERMISSION_MEMBER,
+    WorkspaceUser,
+)
 from baserow.core.two_factor_auth.exceptions import TwoFactorAuthNotConfigured
 from baserow.core.two_factor_auth.handler import TwoFactorAuthHandler
 from baserow.core.user.exceptions import (
@@ -106,6 +111,120 @@ def test_admin_can_modify_allowed_user_attributes(data_fixture):
     assert user_to_modify.is_staff
     assert user_to_modify.is_active
     assert old_password != user_to_modify.password
+
+
+@pytest.mark.django_db
+def test_admin_can_replace_user_workspaces_preserving_existing_roles(
+    data_fixture, mocker
+):
+    handler = UserAdminHandler()
+    admin_user = data_fixture.create_user(is_staff=True)
+    user = data_fixture.create_user()
+    retained_workspace = data_fixture.create_workspace()
+    removed_workspace = data_fixture.create_workspace()
+    added_workspace = data_fixture.create_workspace()
+    data_fixture.create_user_workspace(
+        user=user,
+        workspace=retained_workspace,
+        permissions=WORKSPACE_USER_PERMISSION_ADMIN,
+    )
+    removed_workspace_user = data_fixture.create_user_workspace(
+        user=user,
+        workspace=removed_workspace,
+        permissions=WORKSPACE_USER_PERMISSION_MEMBER,
+    )
+    added_signal = mocker.patch("baserow.core.handler.workspace_user_added.send")
+    deleted_signal = mocker.patch(
+        "baserow.core.admin.users.handler.workspace_user_deleted.send"
+    )
+
+    handler.update_user(
+        admin_user,
+        user.id,
+        workspace_ids=[retained_workspace.id, added_workspace.id, added_workspace.id],
+    )
+
+    memberships = {
+        workspace_user.workspace_id: workspace_user.permissions
+        for workspace_user in WorkspaceUser.objects.filter(user=user)
+    }
+    assert memberships == {
+        retained_workspace.id: WORKSPACE_USER_PERMISSION_ADMIN,
+        added_workspace.id: WORKSPACE_USER_PERMISSION_MEMBER,
+    }
+    added_signal.assert_called_once()
+    assert deleted_signal.call_count == 1
+    deleted_call = deleted_signal.call_args
+    assert deleted_call.args == (handler,)
+    assert deleted_call.kwargs["workspace_user_id"] == removed_workspace_user.id
+    assert deleted_call.kwargs["workspace_user"].workspace_id == removed_workspace.id
+    assert deleted_call.kwargs["user"] == admin_user
+
+
+@pytest.mark.django_db
+def test_admin_can_remove_user_from_all_workspaces(data_fixture):
+    admin_user = data_fixture.create_user(is_staff=True)
+    user = data_fixture.create_user()
+    workspace = data_fixture.create_workspace()
+    data_fixture.create_user_workspace(
+        user=user,
+        workspace=workspace,
+        permissions=WORKSPACE_USER_PERMISSION_MEMBER,
+    )
+
+    UserAdminHandler().update_user(admin_user, user.id, workspace_ids=[])
+
+    assert not WorkspaceUser.objects.filter(user=user).exists()
+
+
+@pytest.mark.django_db
+def test_omitting_workspace_ids_does_not_change_memberships(data_fixture):
+    admin_user = data_fixture.create_user(is_staff=True)
+    user = data_fixture.create_user()
+    workspace = data_fixture.create_workspace()
+    workspace_user = data_fixture.create_user_workspace(
+        user=user,
+        workspace=workspace,
+        permissions=WORKSPACE_USER_PERMISSION_ADMIN,
+    )
+
+    UserAdminHandler().update_user(admin_user, user.id, name="Updated")
+
+    workspace_user.refresh_from_db()
+    assert workspace_user.permissions == WORKSPACE_USER_PERMISSION_ADMIN
+
+
+@pytest.mark.django_db(transaction=True)
+def test_updating_workspaces_rolls_back_when_removing_last_admin(data_fixture):
+    admin_user = data_fixture.create_user(is_staff=True)
+    user = data_fixture.create_user(first_name="Before")
+    removed_workspace = data_fixture.create_workspace()
+    last_admin_workspace = data_fixture.create_workspace()
+    added_workspace = data_fixture.create_workspace()
+    data_fixture.create_user_workspace(
+        user=user,
+        workspace=removed_workspace,
+        permissions=WORKSPACE_USER_PERMISSION_MEMBER,
+    )
+    data_fixture.create_user_workspace(
+        user=user,
+        workspace=last_admin_workspace,
+        permissions=WORKSPACE_USER_PERMISSION_ADMIN,
+    )
+
+    with pytest.raises(LastAdminOfWorkspace):
+        UserAdminHandler().update_user(
+            admin_user,
+            user.id,
+            name="After",
+            workspace_ids=[added_workspace.id],
+        )
+
+    user.refresh_from_db()
+    assert user.first_name == "Before"
+    assert set(
+        WorkspaceUser.objects.filter(user=user).values_list("workspace_id", flat=True)
+    ) == {removed_workspace.id, last_admin_workspace.id}
 
 
 @pytest.mark.django_db

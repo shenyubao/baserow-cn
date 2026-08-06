@@ -1,6 +1,7 @@
 import { TestApp } from '@baserow/test/helpers/testApp'
 import UsersAdminTable from '@baserow/modules/core/components/admin/users/UsersAdminTable'
 import UserForm from '@baserow/modules/core/components/admin/users/forms/UserForm'
+import EditUserModal from '@baserow/modules/core/components/admin/users/modals/EditUserModal'
 import DisableTwoFactorAuthModal from '@baserow/modules/core/components/admin/users/modals/DisableTwoFactorAuthModal'
 import moment from '@baserow/modules/core/moment'
 import flushPromises from 'flush-promises'
@@ -135,6 +136,97 @@ describe('User Admin Component Tests', () => {
 
     const userForm = ui.c.findComponent(UserForm)
     expect(userForm.find('.user-admin-edit__remove-2fa').exists()).toBe(false)
+  })
+
+  test('edit user modal can add and remove workspaces without duplicates', async () => {
+    const existingWorkspace = {
+      id: 4,
+      name: 'Existing workspace',
+      permissions: 'ADMIN',
+    }
+    const addedWorkspace = {
+      id: 5,
+      name: 'Added workspace',
+      permissions: 'MEMBER',
+    }
+    testApp.mock
+      .onGet('/admin/workspaces/options/', {
+        params: { page: 1, size: 20 },
+      })
+      .reply(200, {
+        count: 2,
+        results: [
+          { id: existingWorkspace.id, value: existingWorkspace.name },
+          { id: addedWorkspace.id, value: addedWorkspace.name },
+        ],
+      })
+    const { user, ui } = await whenThereIsAUserAndYouOpenUserAdmin({
+      workspaces: [existingWorkspace],
+    })
+    const editUserContext = await ui.openFirstUserActionsMenu()
+    await ui.clickEditUser(editUserContext)
+    const userForm = ui.c.findComponent(UserForm)
+
+    expect(userForm.findAll('.user-admin-edit__workspace')).toHaveLength(1)
+    expect(userForm.find('.user-admin-edit__workspace').text()).toContain(
+      existingWorkspace.name
+    )
+
+    await selectWorkspace(userForm, existingWorkspace.name)
+    expect(userForm.findAll('.user-admin-edit__workspace')).toHaveLength(1)
+
+    await selectWorkspace(userForm, addedWorkspace.name)
+    expect(userForm.findAll('.user-admin-edit__workspace')).toHaveLength(2)
+
+    const removeButtons = userForm.findAll(
+      '.user-admin-edit__workspace .button-icon'
+    )
+    await removeButtons.at(0).trigger('click')
+    expect(userForm.findAll('.user-admin-edit__workspace')).toHaveLength(1)
+    expect(userForm.find('.user-admin-edit__workspace').text()).toContain(
+      addedWorkspace.name
+    )
+
+    mockServer.expectUserUpdated(user, { workspaces: [addedWorkspace] })
+    await userForm.find('form').trigger('submit')
+    await flushPromises()
+
+    const requestData = JSON.parse(testApp.mock.history.patch.at(-1).data)
+    expect(requestData.workspace_ids).toStrictEqual([addedWorkspace.id])
+    const { workspacesCell } = ui.getRow(ui.findCells(), 0)
+    expect(workspacesCell.text()).toContain(addedWorkspace.name)
+    expect(workspacesCell.text()).not.toContain(existingWorkspace.name)
+  })
+
+  test('failed workspace update keeps the edited selection', async () => {
+    const workspace = {
+      id: 4,
+      name: 'Last admin workspace',
+      permissions: 'ADMIN',
+    }
+    const { user, ui } = await whenThereIsAUserAndYouOpenUserAdmin({
+      workspaces: [workspace],
+    })
+    testApp.dontFailOnErrorResponses()
+    testApp.mock.onPatch(`/admin/users/${user.id}/`).reply(400, {
+      error: 'ERROR_GROUP_USER_IS_LAST_ADMIN',
+      detail: 'The related user is the last admin in the group.',
+    })
+    const editUserContext = await ui.openFirstUserActionsMenu()
+    await ui.clickEditUser(editUserContext)
+    const userForm = ui.c.findComponent(UserForm)
+
+    await userForm
+      .find('.user-admin-edit__workspace .button-icon')
+      .trigger('click')
+    await userForm.find('form').trigger('submit')
+    await flushPromises()
+
+    expect(userForm.findAll('.user-admin-edit__workspace')).toHaveLength(0)
+    expect(userForm.text()).toContain('userForm.noWorkspaces')
+    expect(ui.getErrorText(ui.c.findComponent(EditUserModal))).toBe(
+      'clientHandler.workspaceUserIsLastAdminDescription'
+    )
   })
 
   test('admin can remove a users 2FA', async () => {
@@ -737,5 +829,16 @@ describe('User Admin Component Tests', () => {
     const userAdmin = await testApp.mount(UsersAdminTable, {})
     const ui = new UserAdminUserHelpers(userAdmin)
     return { user, userAdmin, ui }
+  }
+
+  async function selectWorkspace(userForm, workspaceName) {
+    await userForm.find('.dropdown__selected').trigger('click')
+    await flushPromises()
+    const item = userForm
+      .findAll('.select__item')
+      .find((option) => option.text().includes(workspaceName))
+    expect(item).toBeDefined()
+    await item.find('.select__item-link').trigger('click')
+    await flushPromises()
   }
 })

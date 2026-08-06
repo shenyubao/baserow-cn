@@ -8,7 +8,7 @@ from rest_framework.serializers import ModelSerializer
 from baserow.api.mixins import UnknownFieldRaisesExceptionSerializerMixin
 from baserow.api.two_factor_auth.serializers import TwoFactorAuthSerializer
 from baserow.api.user.validators import name_validation, password_validation
-from baserow.core.models import WorkspaceUser
+from baserow.core.models import Workspace, WorkspaceUser
 
 User = get_user_model()
 
@@ -143,10 +143,26 @@ class UserAdminUpdateSerializer(
     )
     username = EmailField(required=False)
     password = CharField(validators=[password_validation], required=False)
+    workspace_ids = serializers.PrimaryKeyRelatedField(
+        queryset=Workspace.objects.filter(template__isnull=True),
+        many=True,
+        required=False,
+        help_text=(
+            "The workspace IDs the user should belong to. Existing roles are "
+            "preserved and newly added memberships use the MEMBER role."
+        ),
+    )
 
     class Meta:
         model = User
-        fields = ("username", "name", "is_active", "is_staff", "password")
+        fields = (
+            "username",
+            "name",
+            "is_active",
+            "is_staff",
+            "password",
+            "workspace_ids",
+        )
         extra_kwargs = {
             **_USER_ADMIN_SERIALIZER_API_DOC_KWARGS,
         }

@@ -1,8 +1,9 @@
-from typing import Optional
+from typing import Iterable, Optional
 
 from django.contrib.auth import get_user_model
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
+from django.db import transaction
 from django.db.models import Q
 
 from baserow.core.admin.users.exceptions import (
@@ -11,7 +12,17 @@ from baserow.core.admin.users.exceptions import (
     UserDoesNotExistException,
 )
 from baserow.core.exceptions import IsNotAdminError
-from baserow.core.signals import before_user_deleted
+from baserow.core.handler import CoreHandler
+from baserow.core.models import (
+    WORKSPACE_USER_PERMISSION_MEMBER,
+    Workspace,
+    WorkspaceUser,
+)
+from baserow.core.signals import (
+    before_user_deleted,
+    before_workspace_user_deleted,
+    workspace_user_deleted,
+)
 from baserow.core.two_factor_auth.handler import TwoFactorAuthHandler
 from baserow.core.user.exceptions import (
     PasswordDoesNotMatchValidation,
@@ -58,6 +69,7 @@ class UserAdminHandler:
 
         return user
 
+    @transaction.atomic
     def update_user(
         self,
         requesting_user: User,
@@ -67,6 +79,7 @@ class UserAdminHandler:
         password: Optional[str] = None,
         is_active: Optional[bool] = None,
         is_staff: Optional[bool] = None,
+        workspace_ids: Optional[Iterable[int]] = None,
     ):
         """
         Updates a specified user with new attribute values. Will raise an exception
@@ -82,6 +95,10 @@ class UserAdminHandler:
         :param password: Optional new password to securely set for the user.
         :param name: Optional new name to set on the user.
         :param username: Optional new username/email to set for the user.
+        :param workspace_ids: Optional complete collection of workspace IDs the user
+            should belong to. Existing membership roles are preserved and new
+            memberships receive the MEMBER role. If omitted, memberships are
+            unchanged.
         :raises PasswordDoesNotMatchValidation: When the provided password value is not
             a valid password.
         :raises UserAlreadyExist: If a user with that username already exists.
@@ -123,7 +140,60 @@ class UserAdminHandler:
             user.username = email
 
         user.save()
+
+        if workspace_ids is not None:
+            self._update_user_workspaces(requesting_user, user, workspace_ids)
+
         return user
+
+    def _update_user_workspaces(
+        self,
+        requesting_user: User,
+        user: User,
+        workspace_ids: Iterable[int],
+    ) -> None:
+        desired_workspace_ids = set(workspace_ids)
+        desired_workspaces = {
+            workspace.id: workspace
+            for workspace in Workspace.objects.filter(id__in=desired_workspace_ids)
+        }
+        existing_workspace_users = list(
+            WorkspaceUser.objects.select_for_update(of=("self",))
+            .select_related("workspace")
+            .filter(user=user)
+        )
+        existing_workspace_ids = {
+            workspace_user.workspace_id for workspace_user in existing_workspace_users
+        }
+
+        for workspace_user in existing_workspace_users:
+            if workspace_user.workspace_id in desired_workspaces:
+                continue
+
+            CoreHandler.raise_if_user_is_last_admin_of_workspace(workspace_user)
+            before_workspace_user_deleted.send(
+                self,
+                user=workspace_user.user,
+                workspace=workspace_user.workspace,
+                workspace_user=workspace_user,
+            )
+            workspace_user_id = workspace_user.id
+            workspace_user.delete()
+            workspace_user_deleted.send(
+                self,
+                workspace_user_id=workspace_user_id,
+                workspace_user=workspace_user,
+                user=requesting_user,
+            )
+
+        core_handler = CoreHandler()
+        for workspace_id, workspace in desired_workspaces.items():
+            if workspace_id not in existing_workspace_ids:
+                core_handler.add_user_to_workspace(
+                    workspace,
+                    user,
+                    permissions=WORKSPACE_USER_PERMISSION_MEMBER,
+                )
 
     @staticmethod
     def _raise_if_locking_self_out_of_admin(

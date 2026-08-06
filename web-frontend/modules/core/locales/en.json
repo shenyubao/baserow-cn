@@ -1059,6 +1059,10 @@
     "fullName": "Full name",
     "email": "Email",
     "isActive": "Is active",
+    "workspaces": "Workspaces",
+    "addWorkspace": "Add workspace",
+    "noWorkspaces": "This user does not belong to any workspaces.",
+    "removeWorkspace": "Remove {name}",
     "twoFactorAuth": "Two-factor authentication",
     "removeTwoFactorAuth": "Remove two-factor authentication",
     "warning": {

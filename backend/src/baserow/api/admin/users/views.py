@@ -30,6 +30,7 @@ from baserow.api.two_factor_auth.errors import ERROR_TWO_FACTOR_AUTH_NOT_CONFIGU
 from baserow.api.user.registries import member_data_registry
 from baserow.api.user.schemas import authenticate_user_schema
 from baserow.api.user.serializers import get_all_user_data_serialized
+from baserow.api.workspaces.errors import ERROR_GROUP_USER_IS_LAST_ADMIN
 from baserow.core.action.registries import action_type_registry
 from baserow.core.admin.users.actions import AdminDisableTwoFactorAuthActionType
 from baserow.core.admin.users.exceptions import (
@@ -39,6 +40,7 @@ from baserow.core.admin.users.exceptions import (
 )
 from baserow.core.admin.users.handler import UserAdminHandler
 from baserow.core.db import specific_queryset
+from baserow.core.exceptions import LastAdminOfWorkspace
 from baserow.core.two_factor_auth.exceptions import TwoFactorAuthNotConfigured
 from baserow.core.two_factor_auth.models import TwoFactorAuthProviderModel
 from baserow.core.user.exceptions import DeactivatedUserException, UserAlreadyExist
@@ -161,6 +163,7 @@ class UserAdminView(APIView):
                     "USER_ADMIN_CANNOT_DEACTIVATE_SELF",
                     "USER_ADMIN_UNKNOWN_USER",
                     "USER_ADMIN_ALREADY_EXISTS",
+                    "ERROR_GROUP_USER_IS_LAST_ADMIN",
                     "ERROR_FEATURE_NOT_AVAILABLE",
                 ]
             ),
@@ -173,6 +176,7 @@ class UserAdminView(APIView):
             CannotDeactivateYourselfException: USER_ADMIN_CANNOT_DEACTIVATE_SELF,
             UserDoesNotExistException: USER_ADMIN_UNKNOWN_USER,
             UserAlreadyExist: USER_ADMIN_ALREADY_EXISTS,
+            LastAdminOfWorkspace: ERROR_GROUP_USER_IS_LAST_ADMIN,
         }
     )
     @transaction.atomic

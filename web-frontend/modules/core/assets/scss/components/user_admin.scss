@@ -60,3 +60,32 @@
   line-height: 20px;
   cursor: pointer;
 }
+
+.user-admin-edit__workspaces {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.user-admin-edit__workspaces-empty {
+  color: $palette-neutral-700;
+  font-size: 13px;
+}
+
+.user-admin-edit__workspace {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 6px 8px 6px 12px;
+  border: 1px solid $palette-neutral-300;
+  border-radius: 6px;
+  background-color: $palette-neutral-25;
+}
+
+.user-admin-edit__workspace-name {
+  @extend %ellipsis;
+
+  flex: 1;
+  color: $palette-neutral-1100;
+}
