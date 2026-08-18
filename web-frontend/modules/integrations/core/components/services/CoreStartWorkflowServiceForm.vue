@@ -12,6 +12,7 @@
         size="large"
         show-search
         fixed-items
+        :disabled="workflowLoading || workflowLoadError"
       >
         <DropdownSection
           v-for="automation in automations"
@@ -27,6 +28,10 @@
           />
         </DropdownSection>
       </Dropdown>
+      <div v-if="workflowLoading" class="loading-spinner"></div>
+      <div v-else-if="workflowLoadError" class="text-error">
+        {{ $t('coreStartWorkflowServiceForm.workflowLoadError') }}
+      </div>
     </FormGroup>
   </form>
 </template>
@@ -47,6 +52,8 @@ export default {
       values: {
         workflow_id: null,
       },
+      workflowLoading: false,
+      workflowLoadError: false,
     }
   },
   computed: {
@@ -71,6 +78,24 @@ export default {
         }))
         .sort((a, b) => a.order - b.order)
     },
+  },
+  async mounted() {
+    const workspace = this.$store.getters['workspace/getSelected']
+    if (!workspace?.id) {
+      return
+    }
+
+    this.workflowLoading = true
+    try {
+      await this.$store.dispatch(
+        'automationWorkflow/fetchImmediateDispatchForWorkspace',
+        workspace
+      )
+    } catch (error) {
+      this.workflowLoadError = true
+    } finally {
+      this.workflowLoading = false
+    }
   },
   methods: {
     getWorkflows(automation) {

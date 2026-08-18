@@ -250,7 +250,8 @@
   "coreStartWorkflowServiceForm": {
     "automation": "Automation",
     "workflow": "Workflow",
-    "workflowHelperText": "Only published workflows with a manual trigger can be started. If this workflow has unpublished changes, the latest published version will run."
+    "workflowHelperText": "Only published workflows with a manual trigger can be started. If this workflow has unpublished changes, the latest published version will run.",
+    "workflowLoadError": "The workflows could not be loaded. Please try again."
   },
   "slackBotForm": {
     "tokenLabel": "Bot User Token",

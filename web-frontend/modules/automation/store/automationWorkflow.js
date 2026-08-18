@@ -159,6 +159,39 @@ const actions = {
     })
     return data
   },
+  async fetchImmediateDispatchForWorkspace(
+    { dispatch, rootGetters },
+    workspace
+  ) {
+    if (!workspace?.id) {
+      return
+    }
+
+    const automations = rootGetters['application/getAllOfWorkspace'](
+      workspace
+    ).filter(
+      (application) => application.type === AutomationApplicationType.getType()
+    )
+
+    const requests = automations.flatMap((automation) =>
+      automation.workflows
+        .filter(
+          (workflow) =>
+            !Object.prototype.hasOwnProperty.call(
+              workflow,
+              'immediate_dispatch'
+            )
+        )
+        .map((workflow) =>
+          dispatch('fetchById', {
+            automation,
+            workflowId: workflow.id,
+          })
+        )
+    )
+
+    await Promise.all(requests)
+  },
   async update({ dispatch }, { automation, workflow, values }) {
     const { data } = await AutomationWorkflowService(this.$client).update(
       workflow.id,

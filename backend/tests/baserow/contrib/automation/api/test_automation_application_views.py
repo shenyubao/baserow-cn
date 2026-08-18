@@ -114,3 +114,30 @@ def test_list_automation_applications(api_client, data_fixture):
             ],
         }
     ]
+
+
+@pytest.mark.django_db
+def test_list_all_automation_applications_supports_lightweight_responses(
+    api_client, data_fixture
+):
+    user, token = data_fixture.create_user_and_token()
+    workspace = data_fixture.create_workspace(user=user)
+    automation = data_fixture.create_automation_application(
+        workspace=workspace,
+        order=1,
+    )
+    data_fixture.create_automation_workflow(automation=automation, name="test")
+
+    url = reverse("api:applications:list")
+    response = api_client.get(
+        f"{url}?lightweight=true",
+        HTTP_AUTHORIZATION=f"JWT {token}",
+    )
+
+    assert response.status_code == HTTP_200_OK
+    assert "immediate_dispatch" not in response.json()[0]["workflows"][0]
+
+    response = api_client.get(url, HTTP_AUTHORIZATION=f"JWT {token}")
+
+    assert response.status_code == HTTP_200_OK
+    assert response.json()[0]["workflows"][0]["immediate_dispatch"] is False

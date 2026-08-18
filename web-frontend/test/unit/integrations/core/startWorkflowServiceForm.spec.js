@@ -1,6 +1,7 @@
 import { defineComponent } from 'vue'
 import { mountSuspended } from '@nuxt/test-utils/runtime'
 import { flushPromises } from '@vue/test-utils'
+import { vi } from 'vitest'
 
 import CoreStartWorkflowServiceForm from '@baserow/modules/integrations/core/components/services/CoreStartWorkflowServiceForm'
 
@@ -16,6 +17,10 @@ const DropdownStub = defineComponent({
       type: Number,
       required: false,
       default: null,
+    },
+    disabled: {
+      type: Boolean,
+      default: false,
     },
   },
   emits: ['update:modelValue'],
@@ -88,7 +93,10 @@ const automations = [
   },
 ]
 
-async function mountComponent(defaultValues = { workflow_id: 201 }) {
+async function mountComponent(
+  defaultValues = { workflow_id: 201 },
+  dispatch = vi.fn().mockResolvedValue()
+) {
   return await mountSuspended(CoreStartWorkflowServiceForm, {
     props: {
       defaultValues,
@@ -109,6 +117,7 @@ async function mountComponent(defaultValues = { workflow_id: 201 }) {
             'automationWorkflow/getOrderedWorkflows': (automation) =>
               [...automation.workflows].sort((a, b) => a.order - b.order),
           },
+          dispatch,
         },
       },
     },
@@ -147,5 +156,53 @@ describe('CoreStartWorkflowServiceForm', () => {
       'Other first workflow',
       'Saved workflow',
     ])
+  })
+
+  test('loads complete workflows when the form is mounted', async () => {
+    const dispatch = vi.fn().mockResolvedValue()
+
+    await mountComponent({ workflow_id: null }, dispatch)
+    await flushPromises()
+
+    expect(dispatch).toHaveBeenCalledWith(
+      'automationWorkflow/fetchImmediateDispatchForWorkspace',
+      workspace
+    )
+  })
+
+  test('disables the workflow selector while workflows are loading', async () => {
+    let resolveWorkflows
+    const dispatch = vi.fn(
+      () =>
+        new Promise((resolve) => {
+          resolveWorkflows = resolve
+        })
+    )
+
+    const wrapper = await mountComponent({ workflow_id: null }, dispatch)
+    expect(wrapper.findComponent({ name: 'Dropdown' }).props('disabled')).toBe(
+      true
+    )
+
+    resolveWorkflows()
+    await flushPromises()
+
+    expect(wrapper.findComponent({ name: 'Dropdown' }).props('disabled')).toBe(
+      false
+    )
+  })
+
+  test('shows an error when complete workflows cannot be loaded', async () => {
+    const dispatch = vi.fn().mockRejectedValue(new Error('request failed'))
+
+    const wrapper = await mountComponent({ workflow_id: null }, dispatch)
+    await flushPromises()
+
+    expect(wrapper.text()).toContain(
+      'coreStartWorkflowServiceForm.workflowLoadError'
+    )
+    expect(wrapper.findComponent({ name: 'Dropdown' }).props('disabled')).toBe(
+      true
+    )
   })
 })

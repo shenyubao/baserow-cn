@@ -54,7 +54,7 @@ export default defineNuxtRouteMiddleware(async (to) => {
     }
     // If the applications haven't been loaded we will also load them all.
     if (!store.getters['application/isLoaded']) {
-      await store.dispatch('application/fetchAll')
+      await store.dispatch('application/fetchAll', { lightweight: true })
     }
 
     // If the user hasn't completed the onboarding, and the doesn't have any workspaces,

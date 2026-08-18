@@ -1,9 +1,12 @@
 export default (client) => {
   return {
-    fetchAll(workspaceId = null) {
+    fetchAll(workspaceId = null, { lightweight = false } = {}) {
       const workspaceUrl =
         workspaceId !== null ? `workspace/${workspaceId}/` : ''
-      return client.get(`/applications/${workspaceUrl}`)
+      const url = `/applications/${workspaceUrl}`
+      return lightweight
+        ? client.get(url, { params: { lightweight: true } })
+        : client.get(url)
     },
     create(workspaceId, values) {
       return client.post(`/applications/workspace/${workspaceId}/`, values)

@@ -60,6 +60,18 @@ class AllApplicationsView(APIView):
     permission_classes = (IsAuthenticated,)
 
     @extend_schema(
+        parameters=[
+            OpenApiParameter(
+                name="lightweight",
+                location=OpenApiParameter.QUERY,
+                type=OpenApiTypes.BOOL,
+                description=(
+                    "When true, omits expensive computed fields from application "
+                    "responses that can be loaded on demand."
+                ),
+                required=False,
+            )
+        ],
         tags=["Applications"],
         operation_id="list_all_applications",
         description=(
@@ -81,6 +93,12 @@ class AllApplicationsView(APIView):
         returned.
         """
 
+        lightweight = request.query_params.get("lightweight", "false").lower() == "true"
+        serializer_context = {
+            "request": request,
+            "include_immediate_dispatch": not lightweight,
+        }
+
         workspaces = CoreService().list_workspaces(request.user).order_by("id")
 
         all_applications = []
@@ -92,7 +110,7 @@ class AllApplicationsView(APIView):
 
         data = [
             PolymorphicApplicationResponseSerializer(
-                application, context={"request": request}
+                application, context=serializer_context
             ).data
             for application in all_applications
         ]

@@ -103,12 +103,14 @@ export const actions = {
   /**
    * Fetches all the applications for the authenticated user.
    */
-  async fetchAll({ commit, dispatch }) {
+  async fetchAll({ commit, dispatch }, { lightweight = false } = {}) {
     commit('SET_LOADING', true)
     const { $client } = this
 
     try {
-      const { data } = await ApplicationService($client).fetchAll()
+      const { data } = await ApplicationService($client).fetchAll(null, {
+        lightweight,
+      })
       await dispatch('forceSetAll', { applications: data })
     } catch (error) {
       commit('SET_ITEMS', [])

@@ -26,4 +26,6 @@ class AutomationSerializer(serializers.ModelSerializer):
 
     @extend_schema_field(AutomationWorkflowSerializer(many=True))
     def get_workflows(self, instance: Automation) -> List:
-        return AutomationWorkflowSerializer(instance.workflows, many=True).data
+        return AutomationWorkflowSerializer(
+            instance.workflows, many=True, context=self.context
+        ).data

@@ -43,6 +43,12 @@ class AutomationWorkflowSerializer(serializers.ModelSerializer):
             "order": {"help_text": "Lowest first."},
         }
 
+    def get_fields(self):
+        fields = super().get_fields()
+        if self.context.get("include_immediate_dispatch", True) is False:
+            fields.pop("immediate_dispatch", None)
+        return fields
+
     @extend_schema_field(OpenApiTypes.STR)
     def get_published_on(self, obj):
         published_workflow = AutomationWorkflowHandler().get_published_workflow(obj)
